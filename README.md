@@ -11,6 +11,8 @@ duel on one keyboard, and the game plays by itself when nobody is at the machine
 
 ## Play
 
+Play it in the browser: <https://merridian-forge.github.io/shotcall/>
+
 | | Solo | Duel |
 | --- | --- | --- |
 | Start from the front page | `Enter` | `D` |
