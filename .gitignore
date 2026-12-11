@@ -1,7 +1,10 @@
 build/
 .gradle/
 .kotlin/
-.idea/
+.idea/workspace.xml
+.idea/shelf/
+.idea/caches/
+.idea/artifacts/
 *.iml
 local.properties
 node_modules/

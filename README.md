@@ -33,6 +33,22 @@ You need a JDK 21. Everything else is fetched by the Gradle wrapper.
 The production build is a folder of static files (one page, one script, one stylesheet, five font files).
 It runs from any static host and needs no network once loaded.
 
+### In IntelliJ IDEA
+
+The project is developed in IntelliJ IDEA (Community 2025.2). Open the folder, let the Gradle import
+finish with a 21 JDK as Gradle JVM, and run `jvmTest` from the Gradle tool window.
+
+The inspection profile the code is held to is checked in as `.idea/inspectionProfiles/Strict.xml`:
+the default profile plus the stricter Kotlin inspections (unused symbols, visibility that can be
+private, implicit types on public API, redundant constructs). *Code | Inspect Code* uses it, and so
+does the command-line inspector:
+
+```sh
+"<IDEA>/bin/inspect.sh" "$PWD" .idea/inspectionProfiles/Strict.xml /tmp/shotcall-inspections -v2 -format json -d src
+```
+
+Run it on a fresh checkout: a project analysed once before its Gradle import keeps reporting nothing for Kotlin.
+
 ## How it is put together
 
 The project is Kotlin Multiplatform with two targets. The rules of the game are plain Kotlin shared by both;
