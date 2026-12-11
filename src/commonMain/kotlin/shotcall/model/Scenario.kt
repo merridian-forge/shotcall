@@ -1,0 +1,78 @@
+package shotcall.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class Side {
+    @SerialName("attack") ATTACK,
+    @SerialName("defense") DEFENSE,
+}
+
+@Serializable
+enum class RelayState {
+    @SerialName("carried") CARRIED,
+    @SerialName("dropped") DROPPED,
+    @SerialName("armed") ARMED,
+}
+
+@Serializable
+enum class Economy {
+    @SerialName("full") FULL,
+    @SerialName("half") HALF,
+    @SerialName("eco") ECO,
+}
+
+@Serializable
+enum class Tool {
+    @SerialName("smoke") SMOKE,
+    @SerialName("flash") FLASH,
+    @SerialName("scan") SCAN,
+}
+
+@Serializable
+enum class Tag {
+    @SerialName("time") TIME,
+    @SerialName("numbers") NUMBERS,
+    @SerialName("economy") ECONOMY,
+    @SerialName("information") INFORMATION,
+    @SerialName("retake") RETAKE,
+    @SerialName("post-plant") POST_PLANT,
+    @SerialName("rotate") ROTATE,
+    @SerialName("clutch") CLUTCH,
+    @SerialName("trade") TRADE,
+}
+
+@Serializable
+data class Relay(val state: RelayState, val zone: String? = null)
+
+/** One player drawn on the map. For opponents, [seen] is false when the position is only a last known one. */
+@Serializable
+data class Marker(val zone: String, val seen: Boolean = true, val low: Boolean = false)
+
+@Serializable
+data class Scenario(
+    val id: String,
+    val side: Side,
+    /** Seconds left on the round clock, or on the fuse once the relay is armed. */
+    val clock: Int,
+    val relay: Relay,
+    val us: List<Marker>,
+    val them: List<Marker>,
+    /** Opponents alive, when some of them are not located on the map. */
+    val themAlive: Int? = null,
+    val economy: Economy = Economy.FULL,
+    val tools: List<Tool> = emptyList(),
+    val prompt: String,
+    val calls: List<String>,
+    val best: Int,
+    val why: String,
+    val tags: List<Tag>,
+    val difficulty: Int,
+) {
+    val opponentsAlive: Int get() = themAlive ?: them.size
+    val opponentsUnlocated: Int get() = (opponentsAlive - them.size).coerceAtLeast(0)
+}
+
+@Serializable
+data class ScenarioPack(val pack: String, val map: String, val scenarios: List<Scenario>)

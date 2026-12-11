@@ -1,0 +1,95 @@
+package shotcall.ui
+
+import kotlinx.browser.document
+import kotlinx.browser.window
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.Event
+import org.w3c.dom.events.KeyboardEvent
+import shotcall.game.PlayerScore
+import shotcall.game.Rules
+import shotcall.model.GameMap
+import shotcall.model.Scenario
+
+interface Screen {
+    val element: HTMLElement
+
+    /** Returns true when the key was used. */
+    fun onKey(event: KeyboardEvent): Boolean = false
+
+    /** Any key press or pointer press, whether or not it was used. */
+    fun onActivity() {}
+
+    fun onHidden() {}
+
+    fun dispose() {}
+}
+
+/** Owns the page: shows one screen at a time and routes keyboard and pointer input to it. */
+class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<Scenario>) {
+    val rules = Rules()
+    val store = Store()
+    val sound = Sound { store.muted }
+    val reducedMotion: Boolean = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+    private var screen: Screen? = null
+
+    fun start() {
+        document.addEventListener("keydown", ::keyDown)
+        document.addEventListener("pointerdown", { _: Event ->
+            sound.unlock()
+            screen?.onActivity()
+        })
+        document.addEventListener("visibilitychange", { _: Event -> if (document.asDynamic().hidden == true) screen?.onHidden() })
+        showTitle()
+    }
+
+    fun showTitle() = show(TitleScreen(this))
+
+    fun play(players: Int, demo: Boolean = false) = show(PlayScreen(this, players, demo))
+
+    fun showResult(score: PlayerScore) = show(ResultScreen(this, score))
+
+    fun showDuelResult(scores: List<PlayerScore>) = show(DuelResultScreen(this, scores))
+
+    fun toggleMute() {
+        store.muted = !store.muted
+    }
+
+    fun toggleFullscreen() {
+        val page: dynamic = document
+        try {
+            if (page.fullscreenElement != null) page.exitFullscreen() else page.documentElement.requestFullscreen()
+        } catch (_: Throwable) {
+            // Fullscreen is a comfort; an embed that forbids it changes nothing else.
+        }
+    }
+
+    fun now(): Long = window.performance.now().toLong()
+
+    /** Start and end of the local day containing the present moment, in epoch milliseconds. */
+    fun today(): Pair<Long, Long> {
+        val start: dynamic = js("new Date()")
+        start.setHours(0, 0, 0, 0)
+        val from = (start.getTime() as Double).toLong()
+        start.setDate(start.getDate() + 1)
+        return from to (start.getTime() as Double).toLong()
+    }
+
+    fun epochNow(): Long = (js("Date.now()") as Double).toLong()
+
+    private fun show(next: Screen) {
+        screen?.dispose()
+        root.clear()
+        screen = next
+        root.appendChild(next.element)
+    }
+
+    private fun keyDown(event: Event) {
+        event as KeyboardEvent
+        if (event.ctrlKey || event.metaKey || event.altKey) return
+        sound.unlock()
+        val current = screen ?: return
+        current.onActivity()
+        if (current.onKey(event)) event.preventDefault()
+    }
+}

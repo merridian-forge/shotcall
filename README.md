@@ -1,0 +1,91 @@
+# Shotcall
+
+A 75-second game about reading a tactical round and making the captain's call.
+
+A situation appears on the map: where both teams stand, where the relay is, how much time is left. You get
+three calls and six seconds. The right one can always be worked out from what is on screen. Right calls in a
+row multiply the score, one wrong call resets the multiplier.
+
+Shotcall is built for an event booth: a run is short, the screen reads from two metres, two visitors can
+duel on one keyboard, and the game plays by itself when nobody is at the machine.
+
+## Play
+
+| | Solo | Duel |
+| --- | --- | --- |
+| Start from the front page | `Enter` | `D` |
+| Make a call | `1` `2` `3`, mouse or touch | left player `1` `2` `3`, right player `8` `9` `0` |
+| Leave a run | `Esc` | `Esc` |
+
+`M` turns the sound on and off, `F` toggles full screen. The rules, the scoring and the reasons behind them
+are in [docs/design.md](docs/design.md).
+
+## Build and run
+
+You need a JDK 21. Everything else is fetched by the Gradle wrapper.
+
+```sh
+./gradlew jsBrowserDevelopmentRun     # serves the game with live reload
+./gradlew jsBrowserDistribution       # production build in build/dist/js/productionExecutable
+./gradlew jvmTest jsNodeTest          # runs the tests on the JVM and on Node
+```
+
+The production build is a folder of static files (one page, one script, one stylesheet, five font files).
+It runs from any static host and needs no network once loaded.
+
+## How it is put together
+
+The project is Kotlin Multiplatform with two targets. The rules of the game are plain Kotlin shared by both;
+only the screen is specific to the browser.
+
+```
+content/                      the map and the situations, as JSON
+src/commonMain/.../model      the data read from those files
+src/commonMain/.../content    parsing and validation of packs
+src/commonMain/.../game       session, scoring, deck, leaderboard
+src/commonTest                tests of all of the above, run on JVM and Node
+src/jsMain/.../ui             screens, canvas map, input, sound, storage
+```
+
+A few choices worth knowing about:
+
+- **The session has no clock of its own.** Every call takes the current time as an argument. The same deck
+  and the same calls at the same times always give the same score, which is what makes the timing rules
+  testable to the millisecond.
+- **Content is data.** Situations live in `content/scenarios/*.json` and follow
+  `content/scenario.schema.json`. The build turns them into a source file, so the game carries them with it
+  and the tests check exactly what ships: zones that exist, a relay somebody can be holding, clocks that fit
+  the round, and the walking times quoted in the explanations.
+- **Nothing leaves the machine.** The leaderboard is in local storage, read defensively: a damaged or
+  tampered entry is cleaned or dropped, never trusted. Text reaches the page through `textContent` only and
+  the page ships a strict content security policy.
+
+## Writing situations
+
+Add an object to a file in `content/scenarios/` (or add a new file there) and run the tests.
+
+```json
+{
+  "id": "retake-out-of-time",
+  "side": "defense",
+  "clock": 9,
+  "relay": { "state": "armed", "zone": "north-pad" },
+  "us": [{ "zone": "link" }, { "zone": "link" }],
+  "them": [{ "zone": "north-back", "seen": true }],
+  "themAlive": 1,
+  "prompt": "Relay armed North, 9 seconds on the fuse.",
+  "calls": ["Retake North now", "Save the loadouts", "Go around through the Crane hall"],
+  "best": 1,
+  "why": "8 s to reach the pad plus 7 s to disarm is more than the 9 s left.",
+  "tags": ["time", "retake", "economy"],
+  "difficulty": 1
+}
+```
+
+The rule for a good situation: one best call, defensible in one sentence with numbers the player can see.
+The order of the calls is shuffled every time a situation is shown.
+
+## Licence
+
+The code and the situations are under the [MIT licence](LICENSE). The Barlow typefaces in
+`src/jsMain/resources/fonts` are under the SIL Open Font License, included next to them.

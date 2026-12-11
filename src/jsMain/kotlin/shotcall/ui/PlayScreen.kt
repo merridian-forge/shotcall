@@ -1,0 +1,399 @@
+package shotcall.ui
+
+import kotlin.math.ceil
+import kotlin.random.Random
+import kotlinx.browser.window
+import org.w3c.dom.HTMLButtonElement
+import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.KeyboardEvent
+import shotcall.game.Deck
+import shotcall.game.Outcome
+import shotcall.game.Phase
+import shotcall.game.Session
+import shotcall.model.Economy
+import shotcall.model.RelayState
+import shotcall.model.Scenario
+import shotcall.model.Side
+
+/** One run, for one or two players. With [demo] the game plays by itself until somebody touches it. */
+class PlayScreen(private val app: App, private val players: Int, private val demo: Boolean) : Screen {
+    private val rules = app.rules
+    private val random = Random(app.epochNow())
+    private val createdAt = app.now()
+    private val countdownMs = if (demo) 0L else COUNTDOWN_MS
+
+    private var session: Session? = null
+    private var shown: Phase? = null
+    private var scenario: Scenario? = null
+    private var frameRequest: Int? = null
+    private var exitTimer: Int? = null
+    private var lastTick = -1
+    private var botCallAt = 0L
+    private var botSlot = 0
+
+    private val panels = mutableListOf<Panel>()
+    private val scoreViews = mutableListOf<ScoreView>()
+    private lateinit var timeText: HTMLElement
+    private lateinit var timeFill: HTMLElement
+    private lateinit var facts: HTMLElement
+    private lateinit var prompt: HTMLElement
+    private lateinit var why: HTMLElement
+    private lateinit var canvas: HTMLCanvasElement
+    private lateinit var overlay: HTMLElement
+    private lateinit var overlayFigure: HTMLElement
+    private lateinit var overlayText: HTMLElement
+
+    override val element: HTMLElement = el("main", "play" + (if (players == 2) " duel" else "") + (if (demo) " demo" else "")) {
+        add("header", "hud") {
+            scoreViews += scoreView(if (players == 2) "Player 1" else "Score")
+            add("div", "hud-clock") {
+                timeText = add("span", "hud-time", clock((rules.sessionMs / 1000).toInt()))
+                add("div", "bar") { timeFill = add("div", "fill") }
+            }
+            if (players == 2) scoreViews += scoreView("Player 2") else add("div", "hud-side") {
+                if (!demo) button("ghost", onPress = app::showTitle) {
+                    add("span", text = "Quit")
+                    add("kbd", text = "Esc")
+                }
+            }
+        }
+        add("section", "brief") {
+            facts = add("div", "facts")
+            prompt = add("p", "prompt") { setAttribute("aria-live", "polite") }
+            why = add("p", "why") { setAttribute("aria-live", "polite") }
+        }
+        add("div", "stage") {
+            if (players == 2) panels += panel(0, "Player 1", LEFT_KEYS)
+            add("div", "map-frame") {
+                canvas = add("canvas", "map") {
+                    setAttribute("role", "img")
+                    setAttribute("aria-label", "Map of the round")
+                } as HTMLCanvasElement
+                add("ul", "legend") {
+                    add("li", "legend-us", "Your team")
+                    add("li", "legend-them", "Opponents")
+                    add("li", "legend-unseen", "Last seen here")
+                    add("li", "legend-relay", "Relay")
+                    add("li", "legend-rules", app.map.rules.let { "Arm ${it.armSeconds} s · Disarm ${it.disarmSeconds} s · Fuse ${it.fuseSeconds} s" })
+                }
+            }
+            panels += if (players == 2) panel(1, "Player 2", RIGHT_KEYS) else panel(0, "Your call", LEFT_KEYS)
+        }
+        overlay = add("div", "overlay") {
+            overlayFigure = add("div", "overlay-figure")
+            overlayText = add("p", "overlay-text")
+        }
+        if (demo) add("div", "demo-banner") {
+            add("strong", text = "Shotcall")
+            add("span", text = "Press any key or touch the screen to play")
+        }
+    }
+
+    private val mapView = MapView(canvas, app.map, app.reducedMotion)
+
+    init {
+        frameRequest = window.requestAnimationFrame(::frame)
+    }
+
+    override fun onKey(event: KeyboardEvent): Boolean {
+        if (demo) return false
+        if (event.code == "Escape") {
+            app.showTitle()
+            return true
+        }
+        if (event.repeat) return false
+        val (player, slot) = keyFor(event.code) ?: return false
+        press(player, slot)
+        return true
+    }
+
+    override fun onActivity() {
+        if (demo) app.showTitle()
+    }
+
+    /** A run cannot be paused: leaving the tab ends it without a score. */
+    override fun onHidden() {
+        if (session?.finished != true) app.showTitle()
+    }
+
+    override fun dispose() {
+        frameRequest?.let(window::cancelAnimationFrame)
+        exitTimer?.let(window::clearTimeout)
+        frameRequest = null
+        exitTimer = null
+    }
+
+    private fun keyFor(code: String): Pair<Int, Int>? {
+        val left = LEFT_CODES.indexOf(code)
+        if (left >= 0) return 0 to left
+        val numpad = NUMPAD_CODES.indexOf(code)
+        val right = RIGHT_CODES.indexOf(code)
+        return when {
+            players == 1 && numpad >= 0 -> 0 to numpad
+            players == 2 && right >= 0 -> 1 to right
+            players == 2 && numpad >= 0 -> 1 to numpad
+            else -> null
+        }
+    }
+
+    private fun press(player: Int, slot: Int) {
+        val current = session ?: return
+        if (current.call(player, slot, app.now())) sync(current)
+    }
+
+    private fun frame(time: Double) {
+        val now = app.now()
+        val current = session
+        if (current == null) {
+            val left = countdownMs - (now - createdAt)
+            if (left <= 0) begin(now) else countdown(left)
+        } else if (!current.finished) {
+            if (demo) bot(current, now)
+            current.advance(now)
+            sync(current)
+            timers(current, now)
+        }
+        mapView.draw(scenario, time)
+        frameRequest = window.requestAnimationFrame(::frame)
+    }
+
+    private fun countdown(leftMs: Long) {
+        val seconds = ceil(leftMs / 1000.0).toInt()
+        overlay.toggle("is-on", true)
+        if (overlayFigure.textContent != seconds.toString()) {
+            overlayFigure.textContent = seconds.toString()
+            overlayText.textContent = if (players == 2) "Left player: keys 1 2 3. Right player: keys 8 9 0." else "Keys 1 2 3, or tap a call."
+            app.sound.tick()
+        }
+    }
+
+    private fun begin(now: Long) {
+        overlay.toggle("is-on", false)
+        session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now).also(::sync)
+        if (!demo) app.sound.start()
+    }
+
+    /** Brings the page in line with the session after anything that may have changed its phase. */
+    private fun sync(current: Session) {
+        val phase = current.phase
+        val previous = shown
+        if (phase === previous) return
+        shown = phase
+        when (phase) {
+            is Phase.Deciding -> {
+                if (previous is Phase.Deciding && previous.number == phase.number) {
+                    panels.forEach { if (it.player in phase.calls) it.lock() }
+                } else {
+                    present(phase)
+                }
+            }
+            is Phase.Reveal -> reveal(current, phase)
+            Phase.Finished -> finish(current)
+        }
+    }
+
+    private fun present(phase: Phase.Deciding) {
+        val next = phase.presentation.scenario
+        scenario = next
+        brief(next)
+        prompt.textContent = next.prompt
+        why.textContent = ""
+        element.toggle("is-reveal", false)
+        panels.forEach { it.offer(phase.presentation.calls) }
+        if (demo) {
+            botCallAt = phase.startedAt + random.nextLong(BOT_FASTEST_MS, BOT_SLOWEST_MS)
+            botSlot = if (random.nextDouble() < BOT_ACCURACY) phase.presentation.bestSlot else random.nextInt(phase.presentation.calls.size)
+        }
+    }
+
+    private fun reveal(current: Session, phase: Phase.Reveal) {
+        // A reveal can arrive without its situation having been drawn, when a slow frame skipped past it.
+        if (scenario?.id != phase.presentation.scenario.id) {
+            scenario = phase.presentation.scenario
+            brief(phase.presentation.scenario)
+            prompt.textContent = phase.presentation.scenario.prompt
+            panels.forEach { it.offer(phase.presentation.calls) }
+        }
+        element.toggle("is-reveal", true)
+        why.textContent = phase.presentation.scenario.why
+        panels.forEach { it.verdict(phase.presentation.bestSlot, phase.outcomes[it.player]) }
+        scoreViews.forEachIndexed { player, view -> view.show(current.scores[player].score, rules.multiplier(current.scores[player].streak)) }
+        if (!demo) {
+            val best = phase.outcomes.withIndex().filter { it.value.correct }.maxOfOrNull { current.scores[it.index].streak }
+            if (best != null) app.sound.right(rules.multiplier(best - 1)) else app.sound.wrong()
+        }
+    }
+
+    private fun finish(current: Session) {
+        timeText.textContent = clock(0)
+        timeFill.style.width = "0%"
+        panels.forEach { it.close() }
+        if (demo) {
+            app.showTitle()
+            return
+        }
+        app.sound.finish()
+        overlay.toggle("is-on", true)
+        overlayFigure.textContent = "Time"
+        overlayText.textContent = ""
+        val scores = current.scores
+        exitTimer = window.setTimeout({ if (players == 2) app.showDuelResult(scores) else app.showResult(scores[0]) }, FINISH_PAUSE_MS)
+    }
+
+    private fun timers(current: Session, now: Long) {
+        val left = current.remainingMs(now)
+        val seconds = ceil(left / 1000.0).toInt()
+        timeText.textContent = clock(seconds)
+        timeFill.style.width = "${left * 100.0 / rules.sessionMs}%"
+        element.toggle("is-ending", seconds <= ENDING_SECONDS)
+        if (!demo && seconds in 1..ENDING_SECONDS && seconds != lastTick) {
+            lastTick = seconds
+            app.sound.tick()
+        }
+        val phase = current.phase
+        if (phase is Phase.Deciding) {
+            val share = (phase.deadline - now).coerceAtLeast(0) * 100.0 / rules.decisionMs
+            panels.forEach { it.time(share) }
+        }
+    }
+
+    private fun bot(current: Session, now: Long) {
+        val phase = current.phase
+        if (phase is Phase.Deciding && now >= botCallAt) {
+            repeat(players) { current.call(it, botSlot, now) }
+        }
+    }
+
+    private fun brief(s: Scenario) {
+        facts.clear()
+        facts.add("span", "badge " + if (s.side == Side.ATTACK) "attack" else "defense", if (s.side == Side.ATTACK) "You attack" else "You defend")
+        val armed = s.relay.state == RelayState.ARMED
+        facts.add("span", "chip clock" + if (armed) " armed" else "") {
+            add("span", "chip-label", if (armed) "Fuse" else "Round")
+            add("span", "chip-value", clock(s.clock))
+        }
+        facts.add("span", "chip us") {
+            add("span", "chip-label", "You")
+            add("span", "chip-value", s.us.size.toString())
+        }
+        facts.add("span", "chip them") {
+            add("span", "chip-label", "Them")
+            add("span", "chip-value", s.opponentsAlive.toString())
+            if (s.opponentsUnlocated > 0) add("span", "chip-note", "${s.opponentsUnlocated} not located")
+        }
+        when (s.economy) {
+            Economy.ECO -> facts.add("span", "chip warn", "Cheap loadouts")
+            Economy.HALF -> facts.add("span", "chip warn", "Light loadouts")
+            Economy.FULL -> Unit
+        }
+        s.tools.forEach { facts.add("span", "chip tool", it.name.lowercase().replaceFirstChar(Char::uppercase)) }
+    }
+
+    private fun HTMLElement.scoreView(label: String): ScoreView {
+        lateinit var score: HTMLElement
+        lateinit var multiplier: HTMLElement
+        add("div", "hud-player") {
+            add("span", "hud-label", label)
+            score = add("span", "hud-score", "0")
+            multiplier = add("span", "hud-multiplier", "×1")
+        }
+        return ScoreView(score, multiplier)
+    }
+
+    private fun HTMLElement.panel(player: Int, title: String, keys: List<String>): Panel {
+        lateinit var fill: HTMLElement
+        lateinit var verdict: HTMLElement
+        val buttons = mutableListOf<HTMLButtonElement>()
+        val texts = mutableListOf<HTMLElement>()
+        val root = add("aside", "calls player-${player + 1}") {
+            add("h2", "calls-title", title)
+            add("div", "bar decision") { fill = add("div", "fill") }
+            keys.forEachIndexed { slot, key ->
+                buttons += button("call", onPress = { press(player, slot) }) {
+                    add("kbd", text = key)
+                    texts += add("span", "call-text")
+                    add("span", "call-mark")
+                    disabled = true
+                }
+            }
+            verdict = add("p", "verdict") { setAttribute("aria-live", "polite") }
+        }
+        return Panel(player, root, buttons, texts, fill, verdict, interactive = !demo)
+    }
+
+    private class ScoreView(private val score: HTMLElement, private val multiplier: HTMLElement) {
+        fun show(points: Int, next: Int) {
+            score.textContent = points.grouped()
+            multiplier.textContent = "×$next"
+            multiplier.setAttribute("data-level", next.toString())
+        }
+    }
+
+    /** The three calls of one player, their decision clock and the result line. */
+    private class Panel(
+        val player: Int,
+        private val root: HTMLElement,
+        private val buttons: List<HTMLButtonElement>,
+        private val texts: List<HTMLElement>,
+        private val fill: HTMLElement,
+        private val verdict: HTMLElement,
+        private val interactive: Boolean,
+    ) {
+        fun offer(calls: List<String>) {
+            root.className = root.className.split(" ").filterNot { it.startsWith("is-") }.joinToString(" ")
+            verdict.textContent = ""
+            buttons.forEachIndexed { slot, button ->
+                texts[slot].textContent = calls[slot]
+                button.className = "call"
+                button.disabled = !interactive
+            }
+            time(100.0)
+        }
+
+        fun lock() {
+            buttons.forEach { it.disabled = true }
+            root.classList.add("is-locked")
+            verdict.textContent = "Locked in"
+        }
+
+        fun verdict(bestSlot: Int, outcome: Outcome) {
+            buttons.forEachIndexed { slot, button ->
+                button.disabled = true
+                if (slot == bestSlot) button.classList.add("is-best")
+                if (slot == outcome.call?.slot && slot != bestSlot) button.classList.add("is-wrong")
+                if (slot == outcome.call?.slot) button.classList.add("is-picked")
+            }
+            root.classList.remove("is-locked")
+            root.classList.add(if (outcome.correct) "is-right" else "is-miss")
+            verdict.textContent = when {
+                outcome.correct && outcome.speedBonus -> "+${outcome.points.grouped()}"
+                outcome.correct -> "+${outcome.points.grouped()}, no speed bonus"
+                outcome.call == null -> "Too slow"
+                else -> "Wrong call"
+            }
+        }
+
+        fun close() {
+            buttons.forEach { it.disabled = true }
+        }
+
+        fun time(share: Double) {
+            fill.style.width = "${share.coerceIn(0.0, 100.0)}%"
+        }
+    }
+
+    private companion object {
+        const val COUNTDOWN_MS = 3_000L
+        const val FINISH_PAUSE_MS = 1_400
+        const val ENDING_SECONDS = 5
+        const val BOT_FASTEST_MS = 1_900L
+        const val BOT_SLOWEST_MS = 3_400L
+        const val BOT_ACCURACY = 0.8
+        val LEFT_KEYS = listOf("1", "2", "3")
+        val RIGHT_KEYS = listOf("8", "9", "0")
+        val LEFT_CODES = listOf("Digit1", "Digit2", "Digit3")
+        val RIGHT_CODES = listOf("Digit8", "Digit9", "Digit0")
+        val NUMPAD_CODES = listOf("Numpad1", "Numpad2", "Numpad3")
+    }
+}

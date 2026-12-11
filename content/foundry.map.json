@@ -1,0 +1,35 @@
+{
+  "id": "foundry",
+  "name": "Foundry",
+  "rules": { "roundSeconds": 100, "armSeconds": 4, "disarmSeconds": 7, "fuseSeconds": 40 },
+  "pads": ["north-pad", "south-pad"],
+  "zones": [
+    { "id": "att-spawn", "name": "Loading dock", "x": 8, "y": 50, "w": 12, "h": 26 },
+    { "id": "mid", "name": "Crane hall", "x": 36, "y": 50, "w": 18, "h": 20 },
+    { "id": "north-lane", "name": "Catwalk", "x": 34, "y": 16, "w": 26, "h": 10 },
+    { "id": "north-pad", "name": "North pad", "x": 62, "y": 22, "w": 14, "h": 18 },
+    { "id": "north-back", "name": "Furnace", "x": 80, "y": 16, "w": 12, "h": 14 },
+    { "id": "south-lane", "name": "Tunnel", "x": 34, "y": 84, "w": 26, "h": 10 },
+    { "id": "south-pad", "name": "South pad", "x": 62, "y": 78, "w": 14, "h": 18 },
+    { "id": "south-back", "name": "Coolant room", "x": 80, "y": 84, "w": 12, "h": 14 },
+    { "id": "link", "name": "Control room", "x": 78, "y": 50, "w": 10, "h": 16 },
+    { "id": "def-spawn", "name": "Office", "x": 93, "y": 50, "w": 8, "h": 20 }
+  ],
+  "paths": [
+    { "from": "att-spawn", "to": "mid", "seconds": 8 },
+    { "from": "att-spawn", "to": "north-lane", "seconds": 9 },
+    { "from": "att-spawn", "to": "south-lane", "seconds": 9 },
+    { "from": "mid", "to": "north-pad", "seconds": 6 },
+    { "from": "mid", "to": "south-pad", "seconds": 7 },
+    { "from": "mid", "to": "link", "seconds": 7 },
+    { "from": "north-lane", "to": "north-pad", "seconds": 5 },
+    { "from": "south-lane", "to": "south-pad", "seconds": 5 },
+    { "from": "north-pad", "to": "north-back", "seconds": 3 },
+    { "from": "south-pad", "to": "south-back", "seconds": 3 },
+    { "from": "north-back", "to": "link", "seconds": 5 },
+    { "from": "south-back", "to": "link", "seconds": 5 },
+    { "from": "link", "to": "def-spawn", "seconds": 4 },
+    { "from": "def-spawn", "to": "north-back", "seconds": 6 },
+    { "from": "def-spawn", "to": "south-back", "seconds": 6 }
+  ]
+}

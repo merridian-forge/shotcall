@@ -1,0 +1,212 @@
+package shotcall.ui
+
+import kotlinx.browser.window
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.KeyboardEvent
+import shotcall.game.Entry
+import shotcall.game.PlayerScore
+import shotcall.game.PlayerTag
+
+/** Returns to the title when nobody touches the machine for a while, so a booth never stays on a stale screen. */
+private class IdleExit(private val app: App) {
+    private var timer: Int? = null
+
+    fun rest() {
+        stop()
+        timer = window.setTimeout({ app.showTitle() }, IDLE_MS)
+    }
+
+    fun stop() {
+        timer?.let(window::clearTimeout)
+        timer = null
+    }
+
+    private companion object {
+        const val IDLE_MS = 40_000
+    }
+}
+
+private fun HTMLElement.stat(figure: String, label: String) {
+    add("div", "stat") {
+        add("span", "stat-figure", figure)
+        add("span", "stat-label", label)
+    }
+}
+
+private fun PlayerScore.rightCalls(): String = "$correct of $answered"
+
+/** End of a solo run: the score, where it ranks today, and a three-character tag for the board. */
+class ResultScreen(private val app: App, private val score: PlayerScore) : Screen {
+    private val idle = IdleExit(app)
+    private val today = app.today().let { (from, until) -> app.store.board.between(from, until) }
+    private var tag = ""
+    private var saved = false
+    private lateinit var slots: List<HTMLElement>
+    private lateinit var body: HTMLElement
+
+    override val element: HTMLElement = el("main", "result") {
+        add("section", "result-summary") {
+            add("p", "eyebrow", if (score.score > 0) "Run complete, number ${today.rankOf(score.score)} today" else "Run complete")
+            add("h1", "result-score", score.score.grouped())
+            add("div", "stats") {
+                stat(score.rightCalls(), "right calls")
+                stat(score.bestStreak.toString(), "best streak")
+                stat("×${app.rules.multiplier(score.bestStreak - 1)}", "top multiplier")
+            }
+        }
+        body = add("section", "result-body")
+    }
+
+    init {
+        if (score.score > 0) entry() else board(null)
+        idle.rest()
+    }
+
+    override fun onKey(event: KeyboardEvent): Boolean {
+        val enter = event.code == "Enter" || event.code == "NumpadEnter"
+        // A focused button handles Enter by itself; acting here as well would do the thing twice.
+        if (enter && window.document.activeElement?.tagName == "BUTTON") return false
+        when {
+            saved && enter -> app.play(1)
+            saved && event.code == "Escape" -> app.showTitle()
+            saved -> return false
+            enter -> save()
+            event.code == "Escape" -> board(null)
+            event.code == "Backspace" -> type(tag.dropLast(1))
+            event.key.length == 1 && PlayerTag.clean(event.key).isNotEmpty() -> type(tag + event.key)
+            else -> return false
+        }
+        return true
+    }
+
+    override fun onActivity() = idle.rest()
+
+    override fun dispose() = idle.stop()
+
+    private fun entry() {
+        body.clear()
+        body.add("h2", text = "Sign the board")
+        body.add("p", "hint", "Three letters or digits. Type them or tap them.")
+        body.add("div", "tag-slots") {
+            setAttribute("aria-label", "Your tag")
+            slots = List(PlayerTag.LENGTH) { add("span", "tag-slot") }
+        }
+        body.add("div", "keys") {
+            (('A'..'Z') + ('0'..'9')).forEach { symbol ->
+                button("key", symbol.toString(), onPress = { tap(tag + symbol) })
+            }
+            button("key wide", "Delete", onPress = { tap(tag.dropLast(1)) })
+        }
+        body.add("div", "result-actions") {
+            button("primary", onPress = ::save) {
+                add("span", text = "Save score")
+                add("kbd", text = "Enter")
+            }
+            button("ghost", onPress = { board(null) }) {
+                add("span", text = "Skip")
+                add("kbd", text = "Esc")
+            }
+        }
+        type("")
+    }
+
+    /** A tap on an on-screen key. Focus is given back so Enter keeps meaning "save". */
+    private fun tap(next: String) {
+        (window.document.activeElement as? HTMLElement)?.blur()
+        type(next)
+    }
+
+    private fun type(next: String) {
+        tag = PlayerTag.clean(next)
+        slots.forEachIndexed { index, slot ->
+            slot.textContent = tag.getOrNull(index)?.toString() ?: ""
+            slot.toggle("is-next", index == tag.length)
+        }
+    }
+
+    private fun save() {
+        if (saved || tag.isEmpty()) return
+        val entry = Entry(PlayerTag.final(tag), score.score, score.correct, score.answered, score.bestStreak, app.epochNow())
+        app.store.record(entry)
+        board(app.store.board.entries.firstOrNull { it == entry })
+    }
+
+    private fun board(mine: Entry?) {
+        saved = true
+        val board = app.today().let { (from, until) -> app.store.board.between(from, until) }
+        body.clear()
+        body.add("h2", text = "Today's board")
+        body.scoreList(board, ROWS, highlight = mine, empty = "Nobody has scored today. The top spot is free.")
+        body.add("div", "result-actions") {
+            button("primary", onPress = { app.play(1) }) {
+                add("span", text = "Play again")
+                add("kbd", text = "Enter")
+            }
+            button("ghost", onPress = app::showTitle) {
+                add("span", text = "Front page")
+                add("kbd", text = "Esc")
+            }
+        }
+    }
+
+    private companion object {
+        const val ROWS = 8
+    }
+}
+
+/** End of a duel: who won, and the two runs side by side. */
+class DuelResultScreen(private val app: App, private val scores: List<PlayerScore>) : Screen {
+    private val idle = IdleExit(app)
+
+    override val element: HTMLElement = el("main", "result duel-result") {
+        val (first, second) = scores
+        add("section", "result-summary") {
+            add("p", "eyebrow", "Duel complete")
+            add(
+                "h1", "result-headline",
+                when {
+                    first.score > second.score -> "Player 1 wins"
+                    second.score > first.score -> "Player 2 wins"
+                    else -> "Draw"
+                },
+            )
+        }
+        add("section", "duel-columns") {
+            scores.forEachIndexed { index, score ->
+                val other = scores[1 - index]
+                add("div", "duel-column" + if (score.score > other.score) " is-winner" else "") {
+                    add("h2", text = "Player ${index + 1}")
+                    add("p", "duel-score", score.score.grouped())
+                    add("div", "stats") {
+                        stat(score.rightCalls(), "right calls")
+                        stat(score.bestStreak.toString(), "best streak")
+                    }
+                }
+            }
+        }
+        add("div", "result-actions") {
+            button("primary", onPress = { app.play(2) }) {
+                add("span", text = "Rematch")
+                add("kbd", text = "Enter")
+            }
+            button("ghost", onPress = app::showTitle) {
+                add("span", text = "Front page")
+                add("kbd", text = "Esc")
+            }
+        }
+    }
+
+    init {
+        idle.rest()
+    }
+
+    override fun onKey(event: KeyboardEvent): Boolean = when (event.code) {
+        "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName == "BUTTON") false else true.also { app.play(2) }
+        "Escape" -> true.also { app.showTitle() }
+        else -> false
+    }
+
+    override fun onActivity() = idle.rest()
+
+    override fun dispose() = idle.stop()
+}

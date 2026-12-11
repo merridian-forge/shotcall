@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://merridian-forge.github.io/shotcall/scenario.schema.json",
+  "title": "Shotcall scenario pack",
+  "type": "object",
+  "required": ["pack", "map", "scenarios"],
+  "additionalProperties": false,
+  "properties": {
+    "pack": { "type": "string", "minLength": 1 },
+    "map": { "const": "foundry" },
+    "scenarios": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/scenario" } }
+  },
+  "$defs": {
+    "zone": {
+      "enum": ["att-spawn", "mid", "north-lane", "north-pad", "north-back", "south-lane", "south-pad", "south-back", "link", "def-spawn"]
+    },
+    "unit": {
+      "type": "object",
+      "required": ["zone"],
+      "additionalProperties": false,
+      "properties": {
+        "zone": { "$ref": "#/$defs/zone" },
+        "seen": { "type": "boolean", "description": "For opponents: false when the position is a last known position." },
+        "low": { "type": "boolean", "description": "True when the player is badly hurt." }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "required": ["id", "side", "clock", "relay", "us", "them", "prompt", "calls", "best", "why", "tags", "difficulty"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "side": { "enum": ["attack", "defense"] },
+        "clock": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Seconds left on the round clock, or on the relay timer once armed." },
+        "relay": {
+          "type": "object",
+          "required": ["state"],
+          "additionalProperties": false,
+          "properties": {
+            "state": { "enum": ["carried", "dropped", "armed"] },
+            "zone": { "$ref": "#/$defs/zone" }
+          }
+        },
+        "us": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/unit" } },
+        "them": { "type": "array", "minItems": 0, "maxItems": 5, "items": { "$ref": "#/$defs/unit" } },
+        "themAlive": { "type": "integer", "minimum": 0, "maximum": 5, "description": "Opponents alive when some are not located." },
+        "economy": { "enum": ["full", "half", "eco"], "description": "Our loadout this round." },
+        "tools": { "type": "array", "items": { "enum": ["smoke", "flash", "scan"] }, "maxItems": 4 },
+        "prompt": { "type": "string", "minLength": 8, "maxLength": 90 },
+        "calls": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "string", "minLength": 3, "maxLength": 34 } },
+        "best": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "why": { "type": "string", "minLength": 12, "maxLength": 140 },
+        "tags": { "type": "array", "minItems": 1, "items": { "enum": ["time", "numbers", "economy", "information", "retake", "post-plant", "rotate", "clutch", "trade"] } },
+        "difficulty": { "type": "integer", "minimum": 1, "maximum": 3 }
+      }
+    }
+  }
+}
