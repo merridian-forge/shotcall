@@ -29,14 +29,11 @@ import shotcall.model.Zone
 
 /** Colours of the map. They mirror the tokens in styles.css; a canvas cannot read them cheaply every frame. */
 private object Ink {
-    const val FLOOR = "#101720"
-    const val GRID = "rgba(143, 160, 179, 0.06)"
-    const val CORRIDOR = "#1b2633"
-    const val ZONE = "#223041"
-    const val ZONE_EDGE = "#3a4e64"
-    const val PAD = "#2b3442"
-    const val PAD_EDGE = "#8a7440"
-    const val LABEL = "#8fa0b3"
+    const val FLOOR = "#0a0f15"
+    const val LABEL = "#9fb0c3"
+    const val US_LIGHT = "#a5e6fa"
+    const val THEM_LIGHT = "#ffb39f"
+    const val SHADOW = "rgba(0, 0, 0, 0.55)"
     const val US = "#4cc9f0"
     const val THEM = "#ff7a59"
     const val RELAY = "#ffc145"
@@ -49,11 +46,13 @@ private object Ink {
 private const val WALK_MS = 900.0
 private const val HOLD_MS = 450.0
 
-/** Draws one situation on a canvas: the zones of the map, both teams and the relay. */
+/** Draws one situation on a canvas: the floor plan of the map, both teams and the relay. */
 class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, private val reducedMotion: Boolean) {
     private val context = canvas.getContext("2d") as CanvasRenderingContext2D
+    private val plan = FloorPlan(map)
     private var width = 0.0
     private var height = 0.0
+    private var ratio = 1.0
 
     /**
      * Draws [scenario] at animation time [timeMs]. Safe to call every frame.
@@ -62,10 +61,8 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
     fun draw(scenario: Scenario?, timeMs: Double, playedMs: Double? = null) {
         fit()
         if (width <= 0 || height <= 0) return
-        context.clearRect(0.0, 0.0, width, height)
-        floor()
-        corridors()
-        map.zones.forEach(::zone)
+        plan.paint(context, width, height, ratio)
+        map.zones.forEach(::name)
         walkingTimes()
         if (scenario != null) {
             relay(scenario, timeMs)
@@ -77,7 +74,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
 
     /** Keeps the drawing buffer in step with the element size and the pixel density of the screen. */
     private fun fit() {
-        val ratio = window.devicePixelRatio.coerceIn(1.0, 3.0)
+        ratio = window.devicePixelRatio.coerceIn(1.0, 3.0)
         val cssWidth = canvas.clientWidth.toDouble()
         val cssHeight = canvas.clientHeight.toDouble()
         val pixelWidth = ceil(cssWidth * ratio).toInt()
@@ -95,39 +92,6 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
     private fun py(y: Double) = y / 100 * height
     private val unit: Double get() = min(width, height)
 
-    private fun floor() {
-        context.fillStyle = Ink.FLOOR
-        context.fillRect(0.0, 0.0, width, height)
-        context.strokeStyle = Ink.GRID
-        context.lineWidth = 1.0
-        context.beginPath()
-        var x = 0.0
-        while (x <= 100) {
-            context.moveTo(px(x), 0.0); context.lineTo(px(x), height)
-            x += 5
-        }
-        var y = 0.0
-        while (y <= 100) {
-            context.moveTo(0.0, py(y)); context.lineTo(width, py(y))
-            y += 10
-        }
-        context.stroke()
-    }
-
-    private fun corridors() {
-        context.strokeStyle = Ink.CORRIDOR
-        context.lineWidth = unit * 0.05
-        context.lineCap = CanvasLineCap.ROUND
-        for (path in map.paths) {
-            val from = map.zone(path.from) ?: continue
-            val to = map.zone(path.to) ?: continue
-            context.beginPath()
-            context.moveTo(px(from.x), py(from.y))
-            context.lineTo(px(to.x), py(to.y))
-            context.stroke()
-        }
-    }
-
     /** Seconds needed to walk each corridor, written where it leaves the zones. Most calls come down to these. */
     private fun walkingTimes() {
         val size = (unit * 0.026).coerceAtLeast(10.0)
@@ -143,7 +107,10 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
             rounded(x - half, y - size * 0.7, half * 2, size * 1.4, size * 0.3)
             context.fillStyle = Ink.FLOOR
             context.fill()
-            context.fillStyle = Ink.LABEL
+            context.lineWidth = 1.0
+            context.strokeStyle = "rgba(143, 160, 179, 0.28)"
+            context.stroke()
+            context.fillStyle = Ink.TEXT
             context.fillText(label, x, y + size * 0.05)
         }
     }
@@ -167,26 +134,14 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         return min(min(alongX, alongY), 1.0)
     }
 
-    private fun zone(zone: Zone) {
+    /** The name of a zone, above its top left corner. Text is drawn every frame: the web font may arrive late. */
+    private fun name(zone: Zone) {
         val isPad = zone.id in map.pads
-        val x = px(zone.x - zone.w / 2)
-        val y = py(zone.y - zone.h / 2)
-        val w = px(zone.w)
-        val h = py(zone.h)
-        rounded(x, y, w, h, unit * 0.012)
-        context.fillStyle = if (isPad) Ink.PAD else Ink.ZONE
-        context.fill()
-        context.lineWidth = if (isPad) 2.0 else 1.0
-        context.strokeStyle = if (isPad) Ink.PAD_EDGE else Ink.ZONE_EDGE
-        if (isPad) context.setLineDash(arrayOf(unit * 0.012, unit * 0.008))
-        context.stroke()
-        context.setLineDash(emptyArray())
-
         context.fillStyle = if (isPad) Ink.RELAY else Ink.LABEL
         context.font = "600 ${(unit * 0.03).coerceAtLeast(10.0)}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
         context.textAlign = CanvasTextAlign.LEFT
         context.textBaseline = CanvasTextBaseline.BOTTOM
-        context.fillText(zone.name.uppercase(), x, y - unit * 0.008)
+        context.fillText(zone.name.uppercase(), px(zone.x - zone.w / 2), py(zone.y - zone.h / 2) - unit * 0.008)
     }
 
     private fun relay(scenario: Scenario, timeMs: Double) {
@@ -263,7 +218,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         context.globalAlpha = settled
         context.lineWidth = unit * 0.008
         context.strokeStyle = Ink.US
-        context.stroke()
+        glowing(Ink.US) { context.stroke() }
         context.globalAlpha = 1.0
     }
 
@@ -302,7 +257,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
             left -= length
             if (left <= 0.0) break
         }
-        context.stroke()
+        glowing(Ink.US) { context.stroke() }
 
         // The head of the arrow travels with the walk; its tip is where the walk has got to.
         val size = unit * 0.024
@@ -360,11 +315,17 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
     private fun own(x: Double, y: Double, radius: Double, marker: Marker) {
         context.beginPath()
         context.arc(x, y, radius, 0.0, 2 * PI)
-        context.fillStyle = Ink.US
-        context.fill()
+        context.fillStyle = lit(x, y, radius, Ink.US_LIGHT, Ink.US)
+        raised { context.fill() }
         context.lineWidth = 2.0
         context.strokeStyle = Ink.OUTLINE
         context.stroke()
+        context.beginPath()
+        context.arc(x, y, radius * 0.42, 0.0, 2 * PI)
+        context.fillStyle = Ink.OUTLINE
+        context.globalAlpha = 0.5
+        context.fill()
+        context.globalAlpha = 1.0
         if (marker.low) health(x, y, radius)
     }
 
@@ -375,8 +336,8 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         context.closePath()
         context.lineWidth = 2.0
         if (marker.seen) {
-            context.fillStyle = Ink.THEM
-            context.fill()
+            context.fillStyle = lit(x, y, reach, Ink.THEM_LIGHT, Ink.THEM)
+            raised { context.fill() }
             context.strokeStyle = Ink.OUTLINE
             context.stroke()
         } else {
@@ -394,6 +355,34 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
             context.fillText("?", x, y + radius * 0.08)
         }
         if (marker.low) health(x, y, radius)
+    }
+
+    /** A fill that is lighter towards the top left, as if lit from there. */
+    private fun lit(x: Double, y: Double, radius: Double, light: String, base: String): dynamic {
+        val fill = context.createRadialGradient(x - radius * 0.4, y - radius * 0.45, radius * 0.1, x, y, radius * 1.1)
+        fill.addColorStop(0.0, light)
+        fill.addColorStop(0.75, base)
+        return fill
+    }
+
+    /** Runs [paint] with a soft shadow underneath, so a piece reads as standing on the floor. */
+    private inline fun raised(paint: () -> Unit) {
+        context.shadowColor = Ink.SHADOW
+        context.shadowBlur = unit * 0.012
+        context.shadowOffsetY = unit * 0.004
+        paint()
+        context.shadowColor = "transparent"
+        context.shadowBlur = 0.0
+        context.shadowOffsetY = 0.0
+    }
+
+    /** Runs [paint] with a halo of [colour] around whatever it draws. */
+    private inline fun glowing(colour: String, paint: () -> Unit) {
+        context.shadowColor = colour
+        context.shadowBlur = unit * 0.02
+        paint()
+        context.shadowColor = "transparent"
+        context.shadowBlur = 0.0
     }
 
     /** A nearly empty health bar under a badly hurt player. */
@@ -418,7 +407,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         context.closePath()
         if (filled) {
             context.fillStyle = Ink.RELAY
-            context.fill()
+            glowing(Ink.RELAY) { context.fill() }
         }
         context.lineWidth = 2.0
         context.strokeStyle = Ink.OUTLINE

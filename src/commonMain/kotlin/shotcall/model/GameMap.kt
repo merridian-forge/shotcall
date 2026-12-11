@@ -1,13 +1,36 @@
 package shotcall.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class RoundRules(val roundSeconds: Int, val armSeconds: Int, val disarmSeconds: Int, val fuseSeconds: Int)
 
+/** What a zone is furnished with. It only changes how the floor plan is drawn, never the rules. */
+@Serializable
+enum class Fitting {
+    @SerialName("plain") PLAIN,
+    @SerialName("dock") DOCK,
+    @SerialName("crane") CRANE,
+    @SerialName("grating") GRATING,
+    @SerialName("tunnel") TUNNEL,
+    @SerialName("furnace") FURNACE,
+    @SerialName("coolant") COOLANT,
+    @SerialName("consoles") CONSOLES,
+    @SerialName("desks") DESKS,
+}
+
 /** A zone of the map. [x] and [y] are the centre, in percent of the map frame. */
 @Serializable
-data class Zone(val id: String, val name: String, val x: Double, val y: Double, val w: Double, val h: Double)
+data class Zone(
+    val id: String,
+    val name: String,
+    val x: Double,
+    val y: Double,
+    val w: Double,
+    val h: Double,
+    val fitting: Fitting = Fitting.PLAIN,
+)
 
 @Serializable
 data class Path(val from: String, val to: String, val seconds: Int)
