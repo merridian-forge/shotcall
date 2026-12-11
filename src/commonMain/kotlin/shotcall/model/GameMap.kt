@@ -27,14 +27,21 @@ data class GameMap(
     fun zone(id: String): Zone? = byId[id]
 
     /** Shortest walking time between two zones, or null when either is unknown or they are not connected. */
-    fun travelSeconds(from: String, to: String): Int? {
+    fun travelSeconds(from: String, to: String): Int? = route(from, to)?.seconds
+
+    /** The shortest way between two zones, both ends included, or null when there is none. */
+    fun route(from: String, to: String): Route? {
         if (from !in byId || to !in byId) return null
-        if (from == to) return 0
+        if (from == to) return Route(listOf(from), 0)
         val best = mutableMapOf(from to 0)
+        val cameFrom = mutableMapOf<String, String>()
         val open = mutableSetOf(from)
         while (open.isNotEmpty()) {
             val current = open.minBy { best.getValue(it) }
-            if (current == to) return best.getValue(current)
+            if (current == to) {
+                val zones = generateSequence(to) { cameFrom[it] }.toList().reversed()
+                return Route(zones, best.getValue(to))
+            }
             open.remove(current)
             for (path in paths) {
                 val next = when (current) {
@@ -45,10 +52,22 @@ data class GameMap(
                 val cost = best.getValue(current) + path.seconds
                 if (cost < (best[next] ?: Int.MAX_VALUE)) {
                     best[next] = cost
+                    cameFrom[next] = current
                     open.add(next)
                 }
             }
         }
         return null
     }
+
+    /** The way a [move] takes: the shortest one, or the shortest one through its `via` zone. */
+    fun route(move: Move): Route? {
+        val via = move.via ?: return route(move.from, move.to)
+        val first = route(move.from, via) ?: return null
+        val second = route(via, move.to) ?: return null
+        return Route(first.zones + second.zones.drop(1), first.seconds + second.seconds)
+    }
 }
+
+/** Zones walked through, in order, and the seconds the walk takes. */
+data class Route(val zones: List<String>, val seconds: Int)

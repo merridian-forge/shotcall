@@ -92,6 +92,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private val mapView = MapView(canvas, app.map, app.reducedMotion)
 
+    /** Time of the frame being drawn, and of the frame the right call started to play out on the map. */
+    private var frameTime = 0.0
+    private var playedFrom: Double? = null
+
     init {
         frameRequest = window.requestAnimationFrame(::frame)
     }
@@ -154,7 +158,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             sync(current)
             timers(current, now)
         }
-        mapView.draw(scenario, time)
+        frameTime = time
+        mapView.draw(scenario, time, playedFrom?.let { time - it })
         frameRequest = window.requestAnimationFrame(::frame)
     }
 
@@ -200,6 +205,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         prompt.textContent = next.prompt
         why.textContent = ""
         element.toggle("is-reveal", false)
+        playedFrom = null
         panels.forEach { it.offer(phase.presentation.calls) }
         if (demo) {
             botCallAt = phase.startedAt + random.nextLong(BOT_FASTEST_MS, BOT_SLOWEST_MS)
@@ -216,6 +222,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             panels.forEach { it.offer(phase.presentation.calls) }
         }
         element.toggle("is-reveal", true)
+        playedFrom = frameTime
         why.textContent = phase.presentation.scenario.why
         panels.forEach { it.verdict(phase.presentation.bestSlot, phase.outcomes[it.player]) }
         scoreViews.forEachIndexed { player, view -> view.show(current.scores[player].score, rules.multiplier(current.scores[player].streak)) }

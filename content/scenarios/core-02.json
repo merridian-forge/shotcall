@@ -14,6 +14,7 @@
       "prompt": "All attackers are down. Relay armed South, 12 s on the fuse.",
       "calls": ["Clear the Tunnel first", "Save the loadout", "Disarm right away"],
       "best": 2,
+      "play": [{ "from": "south-back", "to": "south-pad" }],
       "why": "3 s to the pad and 7 s to disarm make 10 of the 12 s left: there is no second to spend elsewhere.",
       "tags": ["time", "retake"],
       "difficulty": 1
@@ -31,6 +32,7 @@
       "prompt": "You are on the relay, 9 s on the fuse. The last attacker is coming.",
       "calls": ["Smoke it and stay on the relay", "Fight him, then disarm", "Fake once to bait him"],
       "best": 0,
+      "play": [{ "from": "south-pad", "to": "south-pad" }],
       "why": "The disarm takes 7 of the 9 s left: letting go even once loses the round, so the smoke has to buy those 7 s.",
       "tags": ["clutch", "time"],
       "difficulty": 2
@@ -47,6 +49,7 @@
       "prompt": "Alone with the relay in the Crane hall, 8 seconds left.",
       "calls": ["Run North and arm", "Run South and arm", "Hide and keep the loadout"],
       "best": 2,
+      "play": [{ "from": "mid", "to": "mid" }],
       "why": "The nearest pad is 6 s away and arming takes 4 s: 10 s is more than the 8 left, so only the loadout can be saved.",
       "tags": ["time", "economy"],
       "difficulty": 2
@@ -64,6 +67,7 @@
       "prompt": "Scan shows both defenders South. You are on the Catwalk, 20 s left.",
       "calls": ["Arm North now", "Go and hunt them South", "Wait for them to rotate"],
       "best": 0,
+      "play": [{ "from": "north-lane", "to": "north-pad" }],
       "why": "North is empty and 5 s away: the relay is armed after 9 s, before they can cross the 13 s between the pads.",
       "tags": ["time", "information"],
       "difficulty": 1
@@ -81,6 +85,7 @@
       "prompt": "Five in the Tunnel, two defenders seen on South pad. 50 s left.",
       "calls": ["One goes in alone to scout", "Back off and go North", "Flash and enter together"],
       "best": 2,
+      "play": [{ "from": "south-lane", "to": "south-pad" }],
       "why": "Five against two is the fight you want: entering together means every duel lost is traded at once.",
       "tags": ["numbers", "trade"],
       "difficulty": 1
@@ -97,6 +102,7 @@
       "prompt": "Five attackers on the Catwalk. You are two at North, help is 8 s away.",
       "calls": ["Hold the pad and fight", "Fall back to the Furnace, wait", "Push into the Catwalk"],
       "best": 1,
+      "play": [{ "from": "north-pad", "to": "north-back" }, { "from": "link", "to": "north-back" }],
       "why": "Two against five loses the pad and both players; giving ground for 8 s turns it into a five-player retake.",
       "tags": ["numbers", "retake", "time"],
       "difficulty": 2
@@ -113,6 +119,7 @@
       "prompt": "One attacker shows in the Tunnel. Relay last seen at the Loading dock.",
       "calls": ["Everyone rotates South", "Push the Tunnel with two", "Hold positions, wait for more"],
       "best": 2,
+      "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "north-back", "to": "north-back" }, { "from": "south-pad", "to": "south-pad" }, { "from": "south-back", "to": "south-back" }, { "from": "link", "to": "link" }],
       "why": "One player is not an attack: four attackers and the relay are unaccounted for, so moving now opens the other pad.",
       "tags": ["information", "rotate"],
       "difficulty": 2
@@ -129,6 +136,7 @@
       "prompt": "Three attackers still in the Crane hall with the relay, 8 seconds left.",
       "calls": ["Push them in the Crane hall", "Stay hidden, let the clock run", "Rotate everyone North"],
       "best": 1,
+      "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "south-pad", "to": "south-pad" }, { "from": "link", "to": "link" }],
       "why": "They need 6 s to reach a pad and 4 s to arm: 10 s is more than the 8 left, so the round is won by staying alive.",
       "tags": ["time"],
       "difficulty": 2
@@ -145,6 +153,7 @@
       "prompt": "Two of you in the Control room, one attacker on the relay. Fuse: 22 s.",
       "calls": ["Go now, together", "Wait for him to move", "Split: one through the Crane hall"],
       "best": 0,
+      "play": [{ "from": "link", "to": "south-pad" }],
       "why": "8 s to the pad and 7 s to disarm leave 7 s for the fight: going together now is the only plan with room in it.",
       "tags": ["retake", "time", "numbers"],
       "difficulty": 2
@@ -161,6 +170,7 @@
       "prompt": "One against one. The last defender is badly hurt on South pad. 30 s left.",
       "calls": ["Wait in the Tunnel", "Go around to North", "Take the duel, then arm"],
       "best": 2,
+      "play": [{ "from": "south-lane", "to": "south-pad" }],
       "why": "A hurt defender is the duel you want; the way round to North takes 23 s, time enough for him to be there first.",
       "tags": ["clutch", "time"],
       "difficulty": 2
@@ -177,6 +187,7 @@
       "prompt": "Two against five, 25 seconds left, nothing taken yet.",
       "calls": ["Rush a pad together", "Save both loadouts", "Split, one per pad"],
       "best": 1,
+      "play": [{ "from": "att-spawn", "to": "att-spawn" }],
       "why": "Lane 9 s, pad 5 s, arm 4 s, against five defenders: two saved loadouts are worth more than this round.",
       "tags": ["economy", "numbers"],
       "difficulty": 1
@@ -193,6 +204,7 @@
       "prompt": "Four against two. Relay armed North, 30 s on the fuse.",
       "calls": ["Hunt both attackers first", "Wait for them to peek", "One disarms, three cover"],
       "best": 2,
+      "play": [{ "from": "north-back", "to": "north-pad" }],
       "why": "With 30 s and four players, one starts the 7 s disarm while three watch the angles: the relay wins it, not the kills.",
       "tags": ["retake", "numbers"],
       "difficulty": 1
@@ -210,6 +222,7 @@
       "prompt": "The relay lies on the Catwalk, watched from North pad. 45 s left.",
       "calls": ["Run and grab it", "Smoke the pad, then pick it up", "Leave it and hold the Crane hall"],
       "best": 1,
+      "play": [{ "from": "att-spawn", "to": "north-lane" }],
       "why": "A relay in the open is bait: the smoke cuts the one line of sight on it, and without it the round cannot be won.",
       "tags": ["information"],
       "difficulty": 2
@@ -226,6 +239,7 @@
       "prompt": "They dropped the relay in the Crane hall and backed off. 30 s left.",
       "calls": ["Go and fight at the Loading dock", "Ignore it, hold the pads", "Watch the relay from cover"],
       "best": 2,
+      "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "link", "to": "link" }, { "from": "south-pad", "to": "south-pad" }],
       "why": "They cannot win without it and have 30 s to come back: each of them must walk into an angle you already hold.",
       "tags": ["information", "time"],
       "difficulty": 2

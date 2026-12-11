@@ -10,6 +10,7 @@ import shotcall.content.Library
 import shotcall.content.PackValidator
 import shotcall.content.Packs
 import shotcall.model.Marker
+import shotcall.model.Move
 import shotcall.model.Relay
 import shotcall.model.RelayState
 import shotcall.model.ScenarioPack
@@ -115,5 +116,43 @@ class ContentTest {
         assertFailsWith<ContentError> { Packs.parseMap("""{"id":"x"}""") }
         val error = assertFailsWith<ContentError> { Packs.load("""{"pack":"p","map":"yard","scenarios":[]}""", smallMap) }
         assertTrue("no scenario" in error.message.orEmpty())
+    }
+
+    @Test
+    fun routesListEveryZoneWalkedThrough() {
+        assertEquals(listOf("lane", "pad", "back"), smallMap.route("lane", "back")?.zones)
+        assertEquals(listOf("lane"), smallMap.route("lane", "lane")?.zones)
+        assertNull(smallMap.route("lane", "roof"))
+        val detour = smallMap.route(Move("lane", "pad", via = "back"))
+        assertEquals(listOf("lane", "pad", "back", "pad"), detour?.zones)
+        assertEquals(11, detour?.seconds)
+        assertNull(smallMap.route(Move("lane", "pad", via = "roof")))
+    }
+
+    @Test
+    fun aPlayMustStartFromOurPlayersAndBeWalkable() {
+        assertEquals(emptyList(), problems { it.copy(play = listOf(Move("lane", "pad"))) })
+        assertEquals(emptyList(), problems { it.copy(play = listOf(Move("lane", "lane"))) })
+        assertEquals(emptyList(), problems { it.copy(play = listOf(Move("lane", "back", via = "pad"))) })
+        assertTrue(problems { it.copy(play = listOf(Move("pad", "back"))) }.any { "none of our players" in it })
+        assertTrue(problems { it.copy(play = listOf(Move("lane", "roof"))) }.any { "no way" in it })
+        assertTrue(problems { it.copy(play = listOf(Move("lane", "attic"))) }.any { "unknown zone" in it })
+        assertTrue(problems { it.copy(play = listOf(Move("lane", "pad", via = "pad"))) }.any { "own ends" in it })
+        assertTrue(problems { it.copy(play = listOf(Move("lane", "lane", via = "pad"))) }.any { "cannot go through" in it })
+        assertTrue(problems { it.copy(play = listOf(Move("lane", "pad"), Move("lane", "pad"))) }.any { "listed twice" in it })
+    }
+
+    @Test
+    fun everyShippedSituationPlaysItsRightCallOut() {
+        val map = Library.map
+        Library.scenarios.forEach { scenario ->
+            assertTrue(scenario.play.isNotEmpty(), "${scenario.id} shows nothing on the map")
+            scenario.play.forEach { move ->
+                val route = map.route(move)
+                assertTrue(route != null, "${scenario.id}: ${move.from} to ${move.to} cannot be walked")
+                // A walk that cannot finish on the clock would teach the opposite of the reason given.
+                assertTrue(route.seconds <= scenario.clock, "${scenario.id}: ${route.seconds} s walk with ${scenario.clock} s left")
+            }
+        }
     }
 }

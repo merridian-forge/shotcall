@@ -15,6 +15,7 @@
       "prompt": "Scan: all five attackers in the Crane hall with the relay. 65 s left.",
       "calls": ["Stack North", "Two per pad, one in Control room", "Push the Crane hall together"],
       "best": 1,
+      "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "south-pad", "to": "south-pad" }, { "from": "link", "to": "link" }],
       "why": "From the Crane hall both pads are 6 to 7 s away: an even setup with one player linking them is the only one not guessing.",
       "tags": ["information", "rotate"],
       "difficulty": 2
@@ -31,6 +32,7 @@
       "prompt": "Relay armed South. One defender in the Coolant room, one not located.",
       "calls": ["Both watch the Coolant room", "One watches the Tunnel behind you", "Both push the Coolant room"],
       "best": 1,
+      "play": [{ "from": "south-pad", "to": "south-pad" }],
       "why": "One defender is in front; the other is not located and the Tunnel leads behind you: one angle each covers both.",
       "tags": ["information", "post-plant"],
       "difficulty": 2
@@ -47,6 +49,7 @@
       "prompt": "Two defenders North, one South. Four of you in the Crane hall, 40 s.",
       "calls": ["Hit North, the closer pad", "Split two and two", "Hit South, four against one"],
       "best": 2,
+      "play": [{ "from": "mid", "to": "south-pad" }],
       "why": "South is 1 s further and held by one player: four against one is over before the other two cross the 13 s between pads.",
       "tags": ["numbers", "rotate"],
       "difficulty": 1
@@ -63,6 +66,7 @@
       "prompt": "You just won the first duel at North. Five against four, 60 s left.",
       "calls": ["Hit North now", "Reset and wait at the dock", "Rotate South"],
       "best": 0,
+      "play": [{ "from": "north-lane", "to": "north-pad" }],
       "why": "North just lost a player and help needs 8 s from the Control room: the advantage is biggest right now.",
       "tags": ["numbers", "time"],
       "difficulty": 1
@@ -79,6 +83,7 @@
       "prompt": "Relay armed, 6 s on the fuse. Two defenders rush in from the Furnace.",
       "calls": ["Fight them on the pad", "Peek for one last kill", "Get out of sight and live"],
       "best": 2,
+      "play": [{ "from": "north-lane", "to": "north-lane" }],
       "why": "They need 3 s to arrive and 7 s to disarm, the fuse has 6: the round is won, the only job left is to survive.",
       "tags": ["time", "post-plant", "economy"],
       "difficulty": 2
@@ -95,6 +100,7 @@
       "prompt": "Noise in the Tunnel, but the relay is seen on the Catwalk. 35 s left.",
       "calls": ["Rotate South to the noise", "Stay North, the relay is here", "Push the Tunnel"],
       "best": 1,
+      "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "north-back", "to": "north-back" }],
       "why": "Noise costs them nothing; the relay is the only thing that can be armed, and it is 5 s from North pad.",
       "tags": ["information", "rotate"],
       "difficulty": 1
@@ -111,6 +117,7 @@
       "prompt": "Two attackers on South pad, your teammate is 6 s behind you. Fuse: 30 s.",
       "calls": ["Go in alone now", "Wait 6 s, go in together", "Go around through the Crane hall"],
       "best": 1,
+      "play": [{ "from": "def-spawn", "to": "south-back" }],
       "why": "Waiting 6 s still leaves 24: enough for a 3 s walk, the fight and a 7 s disarm, as two against two.",
       "tags": ["retake", "numbers", "time"],
       "difficulty": 2
@@ -128,6 +135,7 @@
       "prompt": "Round start, full loadouts, no information. You have a scan.",
       "calls": ["Rush North blind", "Wait at the dock for 40 s", "Scan a pad, then decide"],
       "best": 2,
+      "play": [{ "from": "att-spawn", "to": "att-spawn" }],
       "why": "With 80 s there is time to look first: a scan shows where they are thin before five players commit.",
       "tags": ["information"],
       "difficulty": 1
@@ -144,6 +152,7 @@
       "prompt": "Light loadouts against full ones. The round starts, you defend.",
       "calls": ["Spread wide, one per zone", "Play in pairs at short range", "Push out for early picks"],
       "best": 1,
+      "play": [{ "from": "def-spawn", "to": "north-back" }, { "from": "def-spawn", "to": "south-back" }],
       "why": "Lighter loadouts lose even duels: pairs at short range turn every fight into two against one.",
       "tags": ["economy", "numbers"],
       "difficulty": 2
@@ -160,6 +169,7 @@
       "prompt": "One against two. Relay armed North, 38 s. One on the pad, one on the Catwalk.",
       "calls": ["Rush the relay", "Take them one at a time", "Save the loadout"],
       "best": 1,
+      "play": [{ "from": "north-back", "to": "north-pad" }],
       "why": "38 s is enough for two separate duels and a 7 s disarm; rushing the relay puts you between both of them.",
       "tags": ["clutch", "time"],
       "difficulty": 3
@@ -176,6 +186,7 @@
       "prompt": "Four at the Loading dock with the relay. 22 seconds left.",
       "calls": ["Pick a pad and go now", "Split to find a weak spot", "Wait for a rotation"],
       "best": 0,
+      "play": [{ "from": "att-spawn", "to": "north-pad" }],
       "why": "Lane 9 s, pad 5 s, arm 4 s: 18 of the 22 s are already spoken for, there is time for one hit and nothing else.",
       "tags": ["time"],
       "difficulty": 2
@@ -192,6 +203,7 @@
       "prompt": "One against one. Your relay is armed South and you hear the disarm start.",
       "calls": ["Wait for him to finish", "Run to the Coolant room", "Peek now, he is on the relay"],
       "best": 2,
+      "play": [{ "from": "south-lane", "to": "south-pad" }],
       "why": "A player on the relay cannot shoot back: the sound of a disarm is the best moment of the round to peek.",
       "tags": ["clutch", "information", "post-plant"],
       "difficulty": 1
@@ -208,6 +220,7 @@
       "prompt": "Four attackers hit South, one holds the Crane hall. You are two at North.",
       "calls": ["Rotate through the Crane hall", "Rotate through the Control room", "Stay North"],
       "best": 1,
+      "play": [{ "from": "north-pad", "to": "south-pad", "via": "link" }],
       "why": "The Crane hall is 13 s but watched; the back way is 16 s and safe: arriving 3 s later beats not arriving.",
       "tags": ["rotate", "information"],
       "difficulty": 3
@@ -224,6 +237,7 @@
       "prompt": "Your relay carrier is alone on the Catwalk. The other four are in the Tunnel.",
       "calls": ["Carrier scouts North pad", "Four hit South without the relay", "Carrier pulls back to the team"],
       "best": 2,
+      "play": [{ "from": "north-lane", "to": "south-lane" }],
       "why": "South cannot be armed without the relay, and a lone carrier who dies hands them the round: bring it to the fight.",
       "tags": ["information", "numbers"],
       "difficulty": 2
@@ -240,6 +254,7 @@
       "prompt": "All five attackers and the relay are in the Tunnel. 30 s left.",
       "calls": ["North players rotate South now", "North players stay, just in case", "South players fall back North"],
       "best": 0,
+      "play": [{ "from": "north-pad", "to": "south-pad" }, { "from": "link", "to": "south-pad" }],
       "why": "All five are counted in one place: nothing is left to attack North, so every second spent there is wasted.",
       "tags": ["information", "rotate"],
       "difficulty": 1
@@ -256,6 +271,7 @@
       "prompt": "Two against one at South pad. One of you is badly hurt. 30 s left.",
       "calls": ["Hurt player goes first", "Healthy one first, hurt one trades", "Both wait in the Tunnel"],
       "best": 1,
+      "play": [{ "from": "south-lane", "to": "south-pad" }],
       "why": "The first one in takes the first shot: let it be the player who can survive one, with the other ready to trade.",
       "tags": ["trade", "numbers"],
       "difficulty": 2

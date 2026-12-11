@@ -50,6 +50,15 @@ data class Relay(val state: RelayState, val zone: String? = null)
 @Serializable
 data class Marker(val zone: String, val seen: Boolean = true, val low: Boolean = false)
 
+/**
+ * What one of our groups does once the right call is made: walk from [from] to [to], through [via]
+ * when the shortest way is not the one meant. A move whose two ends are the same zone means "hold here".
+ */
+@Serializable
+data class Move(val from: String, val to: String, val via: String? = null) {
+    val holds: Boolean get() = from == to
+}
+
 @Serializable
 data class Scenario(
     val id: String,
@@ -66,6 +75,8 @@ data class Scenario(
     val prompt: String,
     val calls: List<String>,
     val best: Int,
+    /** The right call, played out on the map while the reason is shown. Empty when there is nothing to show. */
+    val play: List<Move> = emptyList(),
     val why: String,
     val tags: List<Tag>,
     val difficulty: Int,

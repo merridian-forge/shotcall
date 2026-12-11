@@ -48,6 +48,20 @@ object PackValidator {
         check(s.tools.distinct().size == s.tools.size) { "a tool is listed twice" }
         check(s.difficulty in 1..3) { "difficulty must be 1, 2 or 3" }
 
+        check(s.play.size <= TEAM_SIZE) { "at most $TEAM_SIZE moves can be played, found ${s.play.size}" }
+        check(s.play.distinct().size == s.play.size) { "a move is listed twice" }
+        s.play.forEach { move ->
+            val name = "${move.from} to ${move.to}"
+            check(s.us.any { it.zone == move.from }) { "the move $name starts where none of our players is" }
+            check(move.via != move.from && move.via != move.to) { "the move $name goes through one of its own ends" }
+            check(!move.holds || move.via == null) { "holding ${move.from} cannot go through another zone" }
+            if (listOfNotNull(move.from, move.to, move.via).all { map.zone(it) != null }) {
+                check(map.route(move) != null) { "there is no way from ${move.from} to ${move.to}" }
+            } else {
+                problems += "the move $name names an unknown zone"
+            }
+        }
+
         val limit = if (s.relay.state == RelayState.ARMED) map.rules.fuseSeconds else map.rules.roundSeconds
         check(s.clock in 1..limit) { "the clock (${s.clock} s) must be between 1 and $limit s for a relay that is ${s.relay.state.name.lowercase()}" }
 

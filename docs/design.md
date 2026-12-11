@@ -8,6 +8,8 @@ player makes the captain's call. Reading the round matters, aim does not.
 - A session lasts **75 seconds**. Situations come one after another until the clock runs out.
 - Each situation shows the map, both teams, the objective, the round clock and three calls.
 - The player has **6 seconds** per situation. No answer counts as a wrong call.
+- Once the call is made, the right one plays out on the map while its reason is shown: the way the team
+  walks, with the seconds it costs, or a ring around the zones it keeps. A pack describes this with `play`.
 - After the answer the right call is marked and one line explains why. A right call moves on after 1.6 s;
   a wrong call or a timeout keeps the reason on screen for 3.2 s, long enough to read it and too long for
   guessing to pay.

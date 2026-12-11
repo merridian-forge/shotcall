@@ -14,6 +14,7 @@
       "prompt": "Relay armed North, 9 seconds on the fuse.",
       "calls": ["Retake North now", "Save the loadouts", "Go around through the Crane hall"],
       "best": 1,
+      "play": [{ "from": "link", "to": "def-spawn" }],
       "why": "8 s to reach the pad plus 7 s to disarm is more than the 9 s left.",
       "tags": ["time", "retake", "economy"],
       "difficulty": 1
@@ -31,6 +32,7 @@
       "prompt": "Three of you behind North, one hurt attacker on the pad.",
       "calls": ["Save the loadouts", "Retake together", "Wait for the peek"],
       "best": 1,
+      "play": [{ "from": "north-back", "to": "north-pad" }],
       "why": "Three against one hurt player, 3 s away with 28 s left: there is time to win the fight and disarm.",
       "tags": ["numbers", "time", "retake"],
       "difficulty": 1
@@ -47,6 +49,7 @@
       "prompt": "Relay armed South. One defender left, position unknown.",
       "calls": ["Hunt the last defender", "Hold your two angles", "Stand on the relay"],
       "best": 1,
+      "play": [{ "from": "south-back", "to": "south-back" }, { "from": "south-lane", "to": "south-lane" }],
       "why": "The defender needs 7 s on the relay and has to come to you: every second you wait is yours.",
       "tags": ["post-plant", "time", "information"],
       "difficulty": 1
@@ -64,6 +67,7 @@
       "prompt": "Three defenders stacked North, 14 seconds left.",
       "calls": ["Rotate to South", "Flash and hit North now", "Wait for a pick"],
       "best": 1,
+      "play": [{ "from": "north-lane", "to": "north-pad" }],
       "why": "South is 18 s away through their setup and 14 s remain: it is North now, with the flash, or the round is lost.",
       "tags": ["time", "rotate"],
       "difficulty": 2
@@ -81,6 +85,7 @@
       "prompt": "Your scan shows four defenders North. 70 seconds left.",
       "calls": ["Go South together, fast", "Force North anyway", "Hold the Crane hall for 30 s"],
       "best": 0,
+      "play": [{ "from": "mid", "to": "south-pad" }],
       "why": "Four of five defenders are North: South is 7 s away and held by one player at most.",
       "tags": ["information", "numbers", "rotate"],
       "difficulty": 1
@@ -97,6 +102,7 @@
       "prompt": "You are alone with a full loadout. Four attackers hold South.",
       "calls": ["Retake alone", "Save the loadout", "Flank through the Crane hall"],
       "best": 1,
+      "play": [{ "from": "def-spawn", "to": "def-spawn" }],
       "why": "One against four set up on the pad is lost; a saved loadout is worth a round later.",
       "tags": ["economy", "numbers"],
       "difficulty": 1
@@ -114,6 +120,7 @@
       "prompt": "Relay and four attackers seen in the Tunnel. The fifth is missing.",
       "calls": ["Link and one North rotate", "All five stack South", "Nobody moves"],
       "best": 0,
+      "play": [{ "from": "link", "to": "south-pad" }, { "from": "north-pad", "to": "south-pad", "via": "link" }],
       "why": "The relay is South, so South needs help; one stays North because the fifth attacker is unaccounted for.",
       "tags": ["rotate", "information", "numbers"],
       "difficulty": 2
@@ -130,6 +137,7 @@
       "prompt": "Two against one. The relay lies in the Crane hall, 35 seconds left.",
       "calls": ["Split up and search", "Take the relay, move as a pair", "Wait out the clock"],
       "best": 1,
+      "play": [{ "from": "mid", "to": "north-pad" }],
       "why": "The clock favours the defender, so the relay must be armed; as a pair, any duel he takes gets traded.",
       "tags": ["numbers", "trade", "time"],
       "difficulty": 2
@@ -146,6 +154,7 @@
       "prompt": "One against one. Relay armed North, 16 seconds, attacker hidden.",
       "calls": ["Fake the disarm, then fight", "Check every corner first", "Save the loadout"],
       "best": 0,
+      "play": [{ "from": "north-back", "to": "north-pad" }],
       "why": "3 s to the pad and 7 s to disarm leave 6 s spare: enough to bait the peek with a fake, not enough to search.",
       "tags": ["clutch", "time", "information"],
       "difficulty": 3
@@ -162,6 +171,7 @@
       "prompt": "Cheap loadouts against full ones. Round starts.",
       "calls": ["Five on one pad, fast", "Spread across the map", "Slow default, wait for picks"],
       "best": 0,
+      "play": [{ "from": "att-spawn", "to": "north-pad" }],
       "why": "Weak loadouts lose long duels one by one: five arriving together is the only fight on even terms.",
       "tags": ["economy", "numbers"],
       "difficulty": 2
@@ -178,6 +188,7 @@
       "prompt": "Four against two. They are still on the Loading dock, 40 seconds left.",
       "calls": ["Push out to find them", "Hold both pads", "Stack one pad"],
       "best": 1,
+      "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "north-back", "to": "north-back" }, { "from": "south-pad", "to": "south-pad" }, { "from": "south-back", "to": "south-back" }],
       "why": "Ahead by two with the clock on your side, they have to come to you: pushing only offers them duels.",
       "tags": ["numbers", "time"],
       "difficulty": 1
@@ -195,6 +206,7 @@
       "prompt": "Relay armed North. Three defenders gather in the Control room.",
       "calls": ["Push into the Control room", "Spread out and cross the pad", "All three hide on the pad"],
       "best": 1,
+      "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "north-back", "to": "north-back" }, { "from": "north-lane", "to": "north-lane" }],
       "why": "They must enter and disarm within 38 s: spread angles make them fight two directions at once.",
       "tags": ["post-plant", "numbers"],
       "difficulty": 2

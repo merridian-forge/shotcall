@@ -1,14 +1,17 @@
 package shotcall.ui
 
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.browser.window
 import org.w3c.dom.BOTTOM
 import org.w3c.dom.CENTER
 import org.w3c.dom.CanvasLineCap
+import org.w3c.dom.CanvasLineJoin
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.CanvasTextAlign
 import org.w3c.dom.CanvasTextBaseline
@@ -18,6 +21,7 @@ import org.w3c.dom.MIDDLE
 import org.w3c.dom.ROUND
 import shotcall.model.GameMap
 import shotcall.model.Marker
+import shotcall.model.Move
 import shotcall.model.RelayState
 import shotcall.model.Scenario
 import shotcall.model.Side
@@ -41,14 +45,21 @@ private object Ink {
     const val TEXT = "#e9eef4"
 }
 
+/** How long a walk takes to draw. The shortest reveal lasts 1.6 s: the seconds stay readable for the rest of it. */
+private const val WALK_MS = 900.0
+private const val HOLD_MS = 450.0
+
 /** Draws one situation on a canvas: the zones of the map, both teams and the relay. */
 class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, private val reducedMotion: Boolean) {
     private val context = canvas.getContext("2d") as CanvasRenderingContext2D
     private var width = 0.0
     private var height = 0.0
 
-    /** Draws [scenario] at animation time [timeMs]. Safe to call every frame. */
-    fun draw(scenario: Scenario?, timeMs: Double) {
+    /**
+     * Draws [scenario] at animation time [timeMs]. Safe to call every frame.
+     * [playedMs] is how long the right call has been playing out, or null while the players still decide.
+     */
+    fun draw(scenario: Scenario?, timeMs: Double, playedMs: Double? = null) {
         fit()
         if (width <= 0 || height <= 0) return
         context.clearRect(0.0, 0.0, width, height)
@@ -58,7 +69,9 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         walkingTimes()
         if (scenario != null) {
             relay(scenario, timeMs)
+            if (playedMs != null) scenario.play.filter { it.holds }.forEach { hold(it, playedMs) }
             map.zones.forEach { occupants(scenario, it) }
+            if (playedMs != null) scenario.play.filterNot { it.holds }.forEach { walk(it, playedMs) }
         }
     }
 
@@ -237,6 +250,111 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
                 carrierDrawn = true
             }
         }
+    }
+
+    /** A ring around a zone our players keep: it closes in once, then stays. */
+    private fun hold(move: Move, playedMs: Double) {
+        val zone = map.zone(move.from) ?: return
+        val settled = if (reducedMotion) 1.0 else ease(playedMs / HOLD_MS)
+        val margin = unit * (0.012 + 0.03 * (1 - settled))
+        val w = px(zone.w) + margin * 2
+        val h = py(zone.h) + margin * 2
+        rounded(px(zone.x) - w / 2, py(zone.y) - h / 2, w, h, unit * 0.022)
+        context.globalAlpha = settled
+        context.lineWidth = unit * 0.008
+        context.strokeStyle = Ink.US
+        context.stroke()
+        context.globalAlpha = 1.0
+    }
+
+    /** The way our players take, drawn as it is walked, with the seconds it costs at the far end. */
+    private fun walk(move: Move, playedMs: Double) {
+        val route = map.route(move) ?: return
+        val zones = route.zones.mapNotNull { map.zone(it) }
+        if (zones.size < 2) return
+        // The walk leaves the first zone at its edge and stops at the edge of the last one,
+        // so it never runs over the players and the relay drawn in either.
+        val points = zones.map { px(it.x) to py(it.y) }.toMutableList()
+        points[0] = edge(zones[0], points[0], points[1])
+        points[points.lastIndex] = edge(zones.last(), points.last(), points[points.lastIndex - 1])
+        val lengths = points.zipWithNext { a, b -> hypot(b.first - a.first, b.second - a.second) }
+        val walked = lengths.sum() * if (reducedMotion) 1.0 else ease(playedMs / WALK_MS)
+
+        context.strokeStyle = Ink.US
+        context.lineWidth = unit * 0.014
+        context.lineCap = CanvasLineCap.ROUND
+        context.lineJoin = CanvasLineJoin.ROUND
+        context.beginPath()
+        context.moveTo(points[0].first, points[0].second)
+        var left = walked
+        var headX = points[0].first
+        var headY = points[0].second
+        var heading = 0.0
+        for ((index, length) in lengths.withIndex()) {
+            if (length <= 0.0) continue
+            val (ax, ay) = points[index]
+            val (bx, by) = points[index + 1]
+            val share = (left / length).coerceIn(0.0, 1.0)
+            headX = ax + (bx - ax) * share
+            headY = ay + (by - ay) * share
+            heading = atan2(by - ay, bx - ax)
+            context.lineTo(headX, headY)
+            left -= length
+            if (left <= 0.0) break
+        }
+        context.stroke()
+
+        // The head of the arrow travels with the walk; its tip is where the walk has got to.
+        val size = unit * 0.024
+        val centreX = headX - cos(heading) * size
+        val centreY = headY - sin(heading) * size
+        context.beginPath()
+        context.moveTo(headX, headY)
+        context.lineTo(centreX + cos(heading + 2.5) * size, centreY + sin(heading + 2.5) * size)
+        context.lineTo(centreX + cos(heading - 2.5) * size, centreY + sin(heading - 2.5) * size)
+        context.closePath()
+        context.fillStyle = Ink.US
+        context.fill()
+        context.lineWidth = 2.0
+        context.strokeStyle = Ink.OUTLINE
+        context.stroke()
+
+        if (walked >= lengths.sum()) {
+            // Beside the head rather than on it: on the upper side of the way, or to its right when it runs straight up or down.
+            var sideX = sin(heading)
+            var sideY = -cos(heading)
+            if (sideY > 0.0 || (sideY == 0.0 && sideX < 0.0)) {
+                sideX = -sideX
+                sideY = -sideY
+            }
+            seconds(route.seconds, centreX + sideX * size * 1.9, centreY + sideY * size * 1.9)
+        }
+    }
+
+    /** Where the segment from the centre of [zone] towards [towards] crosses the zone's edge. */
+    private fun edge(zone: Zone, centre: Pair<Double, Double>, towards: Pair<Double, Double>): Pair<Double, Double> {
+        val share = exit(centre.first, centre.second, towards.first, towards.second, px(zone.w) / 2, py(zone.h) / 2)
+        return (centre.first + (towards.first - centre.first) * share) to (centre.second + (towards.second - centre.second) * share)
+    }
+
+    private fun seconds(value: Int, x: Double, y: Double) {
+        val text = "$value s"
+        context.font = "700 ${(unit * 0.03).coerceAtLeast(11.0)}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
+        context.textAlign = CanvasTextAlign.CENTER
+        context.textBaseline = CanvasTextBaseline.MIDDLE
+        val w = context.measureText(text).width + unit * 0.024
+        val h = unit * 0.042
+        rounded(x - w / 2, y - h / 2, w, h, h / 2)
+        context.fillStyle = Ink.OUTLINE
+        context.fill()
+        context.fillStyle = Ink.US
+        context.fillText(text, x, y)
+    }
+
+    /** Starts fast and settles: 0 at 0, 1 from 1 on. */
+    private fun ease(t: Double): Double {
+        val x = t.coerceIn(0.0, 1.0)
+        return 1 - (1 - x) * (1 - x) * (1 - x)
     }
 
     private fun own(x: Double, y: Double, radius: Double, marker: Marker) {
