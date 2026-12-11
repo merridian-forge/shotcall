@@ -5,6 +5,7 @@ import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.browser.window
@@ -19,6 +20,7 @@ import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.LEFT
 import org.w3c.dom.MIDDLE
 import org.w3c.dom.ROUND
+import shotcall.model.Fitting
 import shotcall.model.GameMap
 import shotcall.model.Marker
 import shotcall.model.Move
@@ -62,6 +64,8 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         fit()
         if (width <= 0 || height <= 0) return
         plan.paint(context, width, height, ratio)
+        ambience(timeMs)
+        if (scenario != null) map.zones.forEach { presence(scenario, it) }
         map.zones.forEach(::name)
         walkingTimes()
         if (scenario != null) {
@@ -134,6 +138,98 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         return min(min(alongX, alongY), 1.0)
     }
 
+    private fun box(zone: Zone) = Box(px(zone.x - zone.w / 2), py(zone.y - zone.h / 2), px(zone.w), py(zone.h))
+
+    /** What moves in the building whatever the round is doing: the furnace, the beacons of the pads, a slow sweep. */
+    private fun ambience(timeMs: Double) {
+        val seconds = if (reducedMotion) 0.0 else timeMs / 1_000
+        context.save()
+        context.globalCompositeOperation = "lighter"
+        for (zone in map.zones) {
+            val room = box(zone)
+            if (zone.fitting == Fitting.FURNACE) {
+                val (x, y, radius) = crucible(room)
+                // Two slow waves and a fast one never line up, which reads as fire rather than as a pulse.
+                val flicker = 0.5 + 0.22 * sin(seconds * 2.3) + 0.16 * sin(seconds * 5.9 + 1.3) + 0.12 * sin(seconds * 13.1)
+                val glow = context.createRadialGradient(x, y, 0.0, x, y, radius * 4.2)
+                glow.addColorStop(0.0, "rgba(255, 140, 60, ${0.16 + 0.14 * flicker})")
+                glow.addColorStop(1.0, "rgba(255, 120, 40, 0)")
+                context.fillStyle = glow
+                context.fillRect(x - radius * 4.2, y - radius * 4.2, radius * 8.4, radius * 8.4)
+                if (!reducedMotion) {
+                    context.fillStyle = "rgba(255, 190, 110, 0.9)"
+                    for (ember in 0 until 5) {
+                        val life = (seconds * 0.45 + ember * 0.2) % 1.0
+                        val drift = sin(ember * 2.4 + seconds * 1.7) * radius * 0.5
+                        context.globalAlpha = (1 - life) * 0.8
+                        context.beginPath()
+                        context.arc(x + drift, y - life * radius * 2.6, max(radius * 0.07, 1.0), 0.0, 2 * PI)
+                        context.fill()
+                    }
+                    context.globalAlpha = 1.0
+                }
+            }
+            if (zone.id in map.pads) {
+                val inset = unit * 0.014
+                val corners = listOf(
+                    room.x + inset to room.y + inset, room.right - inset to room.bottom - inset,
+                    room.right - inset to room.y + inset, room.x + inset to room.bottom - inset,
+                )
+                corners.forEachIndexed { index, (x, y) ->
+                    // The two diagonals take turns.
+                    val lit = if (reducedMotion) 0.6 else 0.5 + 0.5 * sin(seconds * 3.2 + if (index < 2) 0.0 else PI)
+                    val reach = unit * 0.02
+                    val halo = context.createRadialGradient(x, y, 0.0, x, y, reach)
+                    halo.addColorStop(0.0, "rgba(255, 193, 69, ${0.25 + 0.6 * lit})")
+                    halo.addColorStop(1.0, "rgba(255, 193, 69, 0)")
+                    context.fillStyle = halo
+                    context.fillRect(x - reach, y - reach, reach * 2, reach * 2)
+                }
+            }
+        }
+        if (!reducedMotion) {
+            // A band of light crossing the display, as on a radar screen.
+            val band = unit * 0.5
+            val x = (seconds / 9.0 % 1.0) * (width + band * 2) - band
+            val sweep = context.createLinearGradient(x - band, 0.0, x + band * 0.25, 0.0)
+            sweep.addColorStop(0.0, "rgba(120, 190, 255, 0)")
+            sweep.addColorStop(0.8, "rgba(120, 190, 255, 0.06)")
+            sweep.addColorStop(1.0, "rgba(120, 190, 255, 0)")
+            context.fillStyle = sweep
+            context.fillRect(x - band, 0.0, band * 1.25, height)
+        }
+        context.restore()
+    }
+
+    /** Washes a room in the colour of whoever stands in it: ours, theirs, or both when it is contested. */
+    private fun presence(scenario: Scenario, zone: Zone) {
+        val ours = scenario.us.any { it.zone == zone.id }
+        val theirs = scenario.them.any { it.zone == zone.id && it.seen }
+        if (!ours && !theirs) return
+        val room = box(zone)
+        context.save()
+        context.beginPath()
+        context.rect(room.x, room.y, room.w, room.h)
+        context.clip()
+        val reach = max(room.w, room.h) * 0.75
+        fun wash(rgb: String, x: Double) {
+            val light = context.createRadialGradient(x, room.centreY, 0.0, x, room.centreY, reach)
+            light.addColorStop(0.0, "rgba($rgb, 0.30)")
+            light.addColorStop(1.0, "rgba($rgb, 0.04)")
+            context.fillStyle = light
+            context.fillRect(room.x, room.y, room.w, room.h)
+        }
+        when {
+            ours && theirs -> {
+                wash("76, 201, 240", room.x + room.w * 0.25)
+                wash("255, 122, 89", room.x + room.w * 0.75)
+            }
+            ours -> wash("76, 201, 240", room.centreX)
+            else -> wash("255, 122, 89", room.centreX)
+        }
+        context.restore()
+    }
+
     /** The name of a zone, above its top left corner. Text is drawn every frame: the web font may arrive late. */
     private fun name(zone: Zone) {
         val isPad = zone.id in map.pads
@@ -141,7 +237,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         context.font = "600 ${(unit * 0.03).coerceAtLeast(10.0)}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
         context.textAlign = CanvasTextAlign.LEFT
         context.textBaseline = CanvasTextBaseline.BOTTOM
-        context.fillText(zone.name.uppercase(), px(zone.x - zone.w / 2), py(zone.y - zone.h / 2) - unit * 0.008)
+        context.fillText(zone.name.uppercase(), px(zone.x - zone.w / 2), py(zone.y - zone.h / 2) - unit * (WALL_RISE + 0.014))
     }
 
     private fun relay(scenario: Scenario, timeMs: Double) {
@@ -180,7 +276,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         val count = ours.size + theirs.size
         if (count == 0) return
 
-        val radius = unit * 0.026
+        val radius = unit * 0.029
         val zoneWidth = px(zone.w)
         val zoneHeight = py(zone.h)
         // A full team fits on one line of a lane when the players overlap a little, like stacked chips.

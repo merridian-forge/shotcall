@@ -947,6 +947,228 @@ kbd {
 
 /* Narrow and portrait screens: the map goes on top, the calls underneath. */
 
+/* Finish: depth, light and edges. Layout lives above; nothing here moves a box. */
+
+body {
+  background:
+    radial-gradient(120% 70% at 50% -12%, rgba(64, 104, 148, 0.34) 0%, rgba(15, 20, 27, 0) 62%),
+    radial-gradient(60% 50% at 100% 100%, rgba(255, 122, 89, 0.07) 0%, rgba(15, 20, 27, 0) 70%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 9px),
+    #0a0f15;
+  background-attachment: fixed;
+}
+
+.hud {
+  padding: 0.55em 1em;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) * 1.5);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, rgba(76, 201, 240, 0.12), rgba(23, 32, 43, 0.92) 28%, rgba(23, 32, 43, 0.92) 72%, rgba(255, 193, 69, 0.1));
+  box-shadow: 0 0.6em 1.6em rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.hud-score {
+  color: #fff;
+  text-shadow: 0 0 0.5em rgba(76, 201, 240, 0.45);
+}
+
+.hud-time {
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 0.45em rgba(233, 238, 244, 0.35);
+}
+
+.is-ending .hud-time {
+  text-shadow: 0 0 0.5em rgba(255, 93, 115, 0.7);
+}
+
+.bar {
+  height: 0.5em;
+  background: rgba(8, 12, 17, 0.8);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.bar .fill {
+  background: linear-gradient(90deg, #9fb0c3, #fff);
+  box-shadow: 0 0 0.7em rgba(233, 238, 244, 0.5);
+}
+
+.bar.decision .fill {
+  background: linear-gradient(90deg, #2b9fd0, var(--us) 70%, #c8f2ff);
+  box-shadow: 0 0 0.8em rgba(76, 201, 240, 0.7);
+}
+
+.is-ending .hud-clock .fill {
+  background: linear-gradient(90deg, #c0354c, var(--bad));
+  box-shadow: 0 0 0.8em rgba(255, 93, 115, 0.7);
+}
+
+.badge {
+  background: linear-gradient(180deg, #fff, #c9d6e4);
+  box-shadow: 0 0.2em 0.9em rgba(233, 238, 244, 0.25);
+  clip-path: polygon(0 0, 100% 0, 100% 62%, calc(100% - 0.5em) 100%, 0 100%);
+  padding-right: 1em;
+}
+
+.chip {
+  background: linear-gradient(180deg, rgba(31, 43, 57, 0.95), rgba(19, 27, 36, 0.95));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.chip.clock.armed {
+  box-shadow: 0 0 1em rgba(255, 193, 69, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.prompt {
+  text-shadow: 0 0.06em 0.5em rgba(0, 0, 0, 0.6);
+}
+
+.map-frame {
+  border-color: #3a4e64;
+  background: #0a0f15;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 1.2em 3em rgba(0, 0, 0, 0.55),
+    0 0 2.8em rgba(76, 201, 240, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.legend {
+  background: linear-gradient(180deg, rgba(23, 32, 43, 0.9), rgba(12, 17, 23, 0.95));
+  letter-spacing: 0.02em;
+}
+
+.calls-title {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+
+.calls-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+
+.call {
+  border-width: 1px;
+  border-color: #34475c;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(135deg, #1e2b3a, #141c26);
+  box-shadow:
+    inset 0.22em 0 0 rgba(76, 201, 240, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0.5em 1.2em rgba(0, 0, 0, 0.4);
+}
+
+.call kbd {
+  opacity: 1;
+  color: #0b1016;
+  background: linear-gradient(180deg, #fff, #b9c9d8);
+  border-color: transparent;
+  box-shadow: 0 0.18em 0 #5d7189;
+  padding: 0.5em 0.7em;
+}
+
+.call:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(135deg, #243548, #17212d);
+  box-shadow:
+    inset 0.22em 0 0 var(--us),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 0.7em 1.6em rgba(0, 0, 0, 0.5),
+    0 0 1.4em rgba(76, 201, 240, 0.22);
+}
+
+.call:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.call.is-best {
+  background: linear-gradient(135deg, rgba(74, 222, 154, 0.24), rgba(74, 222, 154, 0.07));
+  box-shadow: inset 0.22em 0 0 var(--good), 0 0 1.6em rgba(74, 222, 154, 0.3);
+}
+
+.call.is-wrong {
+  background: linear-gradient(135deg, rgba(255, 93, 115, 0.22), rgba(255, 93, 115, 0.06));
+  box-shadow: inset 0.22em 0 0 var(--bad), 0 0 1.4em rgba(255, 93, 115, 0.22);
+}
+
+.is-right .verdict {
+  text-shadow: 0 0 0.7em rgba(74, 222, 154, 0.55);
+}
+
+.is-miss .verdict {
+  text-shadow: 0 0 0.7em rgba(255, 93, 115, 0.5);
+}
+
+.primary {
+  box-shadow: 0 0.4em 1.4em rgba(76, 201, 240, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.board {
+  box-shadow: 0 1em 2.6em rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Title: the map lies behind the page like a planning table. */
+
+.title {
+  position: relative;
+}
+
+.title > :not(.title-map) {
+  position: relative;
+  z-index: 1;
+}
+
+.title-map {
+  position: fixed;
+  top: -4vh;
+  left: 27vw;
+  width: 74vw;
+  height: 108vh;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.85;
+  transform: perspective(1500px) rotateX(46deg) rotateZ(-9deg) scale(1.02);
+  transform-origin: 50% 55%;
+  -webkit-mask-image: radial-gradient(ellipse 62% 60% at 52% 50%, #000 38%, transparent 78%);
+  mask-image: radial-gradient(ellipse 62% 60% at 52% 50%, #000 38%, transparent 78%);
+}
+
+.wordmark {
+  background: linear-gradient(180deg, #fff 28%, #a9cbea 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0.05em 0.35em rgba(76, 201, 240, 0.35));
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8em;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 2.4em;
+  height: 0.18em;
+  background: var(--relay);
+  box-shadow: 0 0 0.8em rgba(255, 193, 69, 0.7);
+}
+
+.board {
+  background: rgba(19, 27, 36, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-color: #3a4e64;
+}
+
 @media (max-width: 860px), (orientation: portrait) {
   .title,
   .result {
@@ -1028,5 +1250,13 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+@media (max-width: 860px), (orientation: portrait) {
+  .title-map {
+    left: -12vw;
+    width: 124vw;
+    opacity: 0.32;
   }
 }

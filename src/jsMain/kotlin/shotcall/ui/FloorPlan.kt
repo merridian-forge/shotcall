@@ -1,8 +1,10 @@
 package shotcall.ui
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -11,7 +13,13 @@ import org.w3c.dom.BUTT
 import org.w3c.dom.CanvasLineCap
 import org.w3c.dom.CanvasLineJoin
 import org.w3c.dom.CanvasRenderingContext2D
+import org.w3c.dom.BOTTOM
+import org.w3c.dom.CENTER
+import org.w3c.dom.CanvasTextAlign
+import org.w3c.dom.CanvasTextBaseline
 import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.LEFT
+import org.w3c.dom.MIDDLE
 import org.w3c.dom.ROUND
 import shotcall.model.Fitting
 import shotcall.model.GameMap
@@ -23,20 +31,37 @@ private object Plan {
     const val GRID = "rgba(143, 160, 179, 0.05)"
     const val SLAB = "#111922"
     const val SLAB_EDGE = "#22303e"
-    const val WALL = "#42586f"
+    const val CURB = "#2c3c4e"
+    const val WALL_TOP = "#6b849d"
+    const val WALL_LIP = "#93abc2"
+    const val WALL_FACE = "#2b3b4d"
+    const val POST = "#b9c9d8"
+    const val SEAM = "rgba(255, 255, 255, 0.035)"
+    const val PLATE = "rgba(0, 0, 0, 0.22)"
+    const val FRAME = "rgba(143, 160, 179, 0.38)"
+    const val YARD = "rgba(143, 160, 179, 0.16)"
     const val PASSAGE = "#18222e"
     const val LANE = "rgba(143, 160, 179, 0.16)"
-    const val ROOM_TOP = "#25364a"
-    const val ROOM_BOTTOM = "#1c2938"
-    const val PAD_TOP = "#33342f"
-    const val PAD_BOTTOM = "#262a2f"
-    const val FIXTURE = "rgba(160, 180, 204, 0.20)"
-    const val FIXTURE_FILL = "rgba(160, 180, 204, 0.07)"
+    const val ROOM_TOP = "#2e4460"
+    const val ROOM_BOTTOM = "#22354b"
+    const val PAD_TOP = "#403d33"
+    const val PAD_BOTTOM = "#2c2f33"
+    const val FIXTURE = "rgba(170, 192, 216, 0.34)"
+    const val FIXTURE_FILL = "rgba(170, 192, 216, 0.10)"
     const val HAZARD = "rgba(255, 193, 69, 0.42)"
-    const val HAZARD_FAINT = "rgba(255, 193, 69, 0.16)"
+    const val HAZARD_FAINT = "rgba(255, 193, 69, 0.26)"
     const val HEAT = "255, 122, 60"
     const val COOLANT = "rgba(95, 212, 196, 0.34)"
     const val LAMP = "rgba(76, 201, 240, 0.55)"
+}
+
+/** Height of the walls, as a share of the short side of the frame: the plan is seen from the south, a little from above. */
+internal const val WALL_RISE = 0.016
+
+/** Centre and radius of the crucible in a furnace room, shared with the glow that flickers over it. */
+internal fun crucible(floor: Box): Triple<Double, Double, Double> {
+    val radius = min(floor.w, floor.h) * 0.24
+    return Triple(floor.right - radius * 1.25, floor.y + radius * 1.25, radius)
 }
 
 /** A rectangle of the frame, in CSS pixels. */
@@ -78,41 +103,192 @@ internal class FloorPlan(private val map: GameMap) {
     private fun py(y: Double) = y / 100 * height
     private fun box(zone: Zone) = Box(px(zone.x - zone.w / 2), py(zone.y - zone.h / 2), px(zone.w), py(zone.h))
 
+    init {
+        // Lettering painted before the web font arrives would stay in the fallback face: paint again once it is there.
+        val fonts = document.asDynamic().fonts
+        if (fonts != null) fonts.ready.then { painted = "" }
+    }
+
+    private val passage get() = unit * 0.05
+    private val wall get() = max(unit * 0.009, 3.0)
+    private val rise get() = unit * WALL_RISE
+
     private fun render() {
+        val grain = Grain(map.id.hashCode())
         ground()
-        slab(grow = 1.5, colour = Plan.SLAB_EDGE)
-        slab(grow = 0.0, colour = Plan.SLAB)
-        val passage = unit * 0.05
-        val wall = max(unit * 0.006, 2.0)
-        corridors(passage + wall * 2, Plan.WALL)
-        for (zone in map.zones) {
-            val outer = box(zone)
-            rounded(outer, unit * 0.012)
-            context.fillStyle = Plan.WALL
-            context.fill()
-        }
-        // Drawn over the walls, a corridor opens a doorway wherever it meets a room.
+        yard()
+        slab(grain)
+        corridors(passage + max(unit * 0.012, 4.0), Plan.CURB)
         corridors(passage, Plan.PASSAGE)
+        plates()
         lanes()
-        for (zone in map.zones) {
-            val floor = box(zone).inset(wall)
-            val isPad = zone.id in map.pads
-            rounded(floor, unit * 0.008)
-            val shade = context.createLinearGradient(0.0, floor.y, 0.0, floor.bottom)
-            shade.addColorStop(0.0, if (isPad) Plan.PAD_TOP else Plan.ROOM_TOP)
-            shade.addColorStop(1.0, if (isPad) Plan.PAD_BOTTOM else Plan.ROOM_BOTTOM)
-            context.fillStyle = shade
-            context.fill()
-            context.save()
-            rounded(floor, unit * 0.008)
-            context.clip()
-            context.lineCap = CanvasLineCap.ROUND
-            context.lineJoin = CanvasLineJoin.ROUND
-            context.lineWidth = max(unit * 0.0022, 1.0)
-            context.strokeStyle = Plan.FIXTURE
-            context.fillStyle = Plan.FIXTURE_FILL
-            if (isPad) pad(floor) else furnish(zone.fitting, floor)
-            context.restore()
+        for (zone in map.zones) room(zone, grain)
+        for (zone in map.zones) walls(zone)
+        frame()
+    }
+
+    private fun room(zone: Zone, grain: Grain) {
+        val floor = box(zone)
+        val isPad = zone.id in map.pads
+        context.save()
+        context.beginPath()
+        context.rect(floor.x, floor.y, floor.w, floor.h)
+        context.clip()
+        val shade = context.createLinearGradient(0.0, floor.y, 0.0, floor.bottom)
+        shade.addColorStop(0.0, if (isPad) Plan.PAD_TOP else Plan.ROOM_TOP)
+        shade.addColorStop(1.0, if (isPad) Plan.PAD_BOTTOM else Plan.ROOM_BOTTOM)
+        context.fillStyle = shade
+        context.fillRect(floor.x, floor.y, floor.w, floor.h)
+        tiles(floor)
+        speckle(floor, grain, (floor.w * floor.h / 90).toInt())
+        // A lamp over the middle of the room.
+        val lamp = context.createRadialGradient(floor.centreX, floor.centreY, 0.0, floor.centreX, floor.centreY, max(floor.w, floor.h) * 0.62)
+        lamp.addColorStop(0.0, if (isPad) "rgba(255, 214, 140, 0.20)" else "rgba(150, 190, 235, 0.20)")
+        lamp.addColorStop(1.0, "rgba(0, 0, 0, 0)")
+        context.fillStyle = lamp
+        context.fillRect(floor.x, floor.y, floor.w, floor.h)
+
+        context.lineCap = CanvasLineCap.ROUND
+        context.lineJoin = CanvasLineJoin.ROUND
+        context.lineWidth = max(unit * 0.0022, 1.0)
+        context.strokeStyle = Plan.FIXTURE
+        context.fillStyle = Plan.FIXTURE_FILL
+        if (isPad) pad(floor) else furnish(zone.fitting, floor)
+
+        // The walls keep the light off the floor at their foot.
+        val reach = unit * 0.022
+        val north = context.createLinearGradient(0.0, floor.y, 0.0, floor.y + reach)
+        north.addColorStop(0.0, "rgba(0, 0, 0, 0.30)")
+        north.addColorStop(1.0, "rgba(0, 0, 0, 0)")
+        context.fillStyle = north
+        context.fillRect(floor.x, floor.y, floor.w, reach)
+        for (side in listOf(floor.x to floor.x + reach, floor.right to floor.right - reach)) {
+            val dark = context.createLinearGradient(side.first, 0.0, side.second, 0.0)
+            dark.addColorStop(0.0, "rgba(0, 0, 0, 0.16)")
+            dark.addColorStop(1.0, "rgba(0, 0, 0, 0)")
+            context.fillStyle = dark
+            context.fillRect(min(side.first, side.second), floor.y, reach, floor.h)
+        }
+        context.restore()
+    }
+
+    /** Floor slabs: a seam every few steps, both ways. */
+    private fun tiles(floor: Box) {
+        val step = unit * 0.034
+        context.strokeStyle = Plan.SEAM
+        context.lineWidth = 1.0
+        context.beginPath()
+        var x = floor.x + step
+        while (x < floor.right) {
+            context.moveTo(x, floor.y); context.lineTo(x, floor.bottom)
+            x += step
+        }
+        var y = floor.y + step
+        while (y < floor.bottom) {
+            context.moveTo(floor.x, y); context.lineTo(floor.right, y)
+            y += step
+        }
+        context.stroke()
+    }
+
+    /** Wear on a floor: [count] small marks, some lighter and some darker than the concrete. */
+    private fun speckle(area: Box, grain: Grain, count: Int) {
+        repeat(count) {
+            val x = area.x + grain.next() * area.w
+            val y = area.y + grain.next() * area.h
+            val size = 0.6 + grain.next() * 1.2
+            context.fillStyle = if (grain.next() < 0.5) "rgba(255, 255, 255, 0.05)" else "rgba(0, 0, 0, 0.16)"
+            context.fillRect(x, y, size, size)
+        }
+    }
+
+    /** One side of a room, as the stretches of wall left between its doorways. */
+    private fun stretches(from: Double, to: Double, doors: List<Pair<Double, Double>>): List<Pair<Double, Double>> {
+        val left = mutableListOf<Pair<Double, Double>>()
+        var at = from
+        for ((open, shut) in doors.sortedBy { it.first }) {
+            if (open > at) left += at to min(open, to)
+            at = max(at, shut)
+            if (at >= to) break
+        }
+        if (at < to) left += at to to
+        return left.filter { it.second - it.first > 1.0 }
+    }
+
+    /** The walls of a room, standing [rise] high, with a doorway wherever a corridor arrives. */
+    private fun walls(zone: Zone) {
+        val room = box(zone)
+        // Doorways per side: 0 north, 1 east, 2 south, 3 west.
+        val doors = List(4) { mutableListOf<Pair<Double, Double>>() }
+        for (path in map.paths) {
+            val other = when (zone.id) {
+                path.from -> map.zone(path.to)
+                path.to -> map.zone(path.from)
+                else -> null
+            } ?: continue
+            val dx = px(other.x) - room.centreX
+            val dy = py(other.y) - room.centreY
+            val length = hypot(dx, dy)
+            if (length <= 0.0) continue
+            val alongX = if (dx != 0.0) room.w / 2 / abs(dx) else Double.MAX_VALUE
+            val alongY = if (dy != 0.0) room.h / 2 / abs(dy) else Double.MAX_VALUE
+            if (alongX < alongY) {
+                val y = room.centreY + dy * alongX
+                val half = passage / 2 * length / abs(dx)
+                doors[if (dx > 0) 1 else 3] += (y - half) to (y + half)
+            } else {
+                val x = room.centreX + dx * alongY
+                val half = passage / 2 * length / abs(dy)
+                doors[if (dy > 0) 2 else 0] += (x - half) to (x + half)
+            }
+        }
+        val thick = wall
+        val north = stretches(room.x - thick / 2, room.right + thick / 2, doors[0])
+        val south = stretches(room.x - thick / 2, room.right + thick / 2, doors[2])
+        val east = stretches(room.y, room.bottom, doors[1])
+        val west = stretches(room.y, room.bottom, doors[3])
+
+        // Painted from the back of the room to the front, so nearer walls hide what stands behind them.
+        north.forEach { (from, to) -> across(from, to, room.y, thick) }
+        for ((x, pieces) in listOf(room.x to west, room.right to east)) {
+            pieces.forEach { (from, to) -> along(x, from, to, thick) }
+        }
+        south.forEach { (from, to) -> across(from, to, room.bottom, thick) }
+    }
+
+    /** A wall running east to west: its south face, then its top. */
+    private fun across(from: Double, to: Double, y: Double, thick: Double) {
+        val face = context.createLinearGradient(0.0, y - rise, 0.0, y + thick / 2)
+        face.addColorStop(0.0, "#3a4d63")
+        face.addColorStop(1.0, Plan.WALL_FACE)
+        context.fillStyle = face
+        context.fillRect(from, y - thick / 2 - rise, to - from, thick + rise)
+        top(from, y - thick / 2 - rise, to - from, thick)
+        posts(from, to, y - rise, horizontal = true)
+    }
+
+    /** A wall running north to south: only its top and its south end show. */
+    private fun along(x: Double, from: Double, to: Double, thick: Double) {
+        context.fillStyle = Plan.WALL_FACE
+        context.fillRect(x - thick / 2, from - rise, thick, to - from + rise)
+        top(x - thick / 2, from - rise, thick, to - from)
+        posts(from, to, x, horizontal = false)
+    }
+
+    private fun top(x: Double, y: Double, w: Double, h: Double) {
+        context.fillStyle = Plan.WALL_TOP
+        context.fillRect(x, y, w, h)
+        context.fillStyle = Plan.WALL_LIP
+        context.fillRect(x, y, w, 1.0)
+    }
+
+    /** A bright cap on both ends of a stretch of wall: the jambs of the doorways. */
+    private fun posts(from: Double, to: Double, across: Double, horizontal: Boolean) {
+        val size = max(wall * 0.9, 3.0)
+        context.fillStyle = Plan.POST
+        for (end in listOf(from, to - size)) {
+            if (horizontal) context.fillRect(end, across - size / 2, size, size)
+            else context.fillRect(across - size / 2, end - rise, size, size)
         }
     }
 
@@ -142,16 +318,227 @@ internal class FloorPlan(private val map: GameMap) {
         context.fillRect(0.0, 0.0, width, height)
     }
 
-    /** The concrete everything stands on: rooms and corridors, grown until they merge into one footprint. */
-    private fun slab(grow: Double, colour: String) {
-        val margin = unit * 0.028 + grow
-        context.fillStyle = colour
+    /** What reaches the building from outside: the siding into the dock, the flue of the furnace, the coolant main. */
+    private fun yard() {
+        context.strokeStyle = Plan.YARD
+        context.lineWidth = max(unit * 0.003, 1.0)
+        context.lineCap = CanvasLineCap.BUTT
+        context.setLineDash(emptyArray())
+        for (zone in map.zones) {
+            val room = box(zone)
+            when (zone.fitting) {
+                Fitting.DOCK -> {
+                    val gauge = unit * 0.022
+                    context.beginPath()
+                    for (rail in listOf(room.centreY - gauge / 2, room.centreY + gauge / 2)) {
+                        context.moveTo(0.0, rail); context.lineTo(room.x, rail)
+                    }
+                    var x = unit * 0.01
+                    while (x < room.x) {
+                        context.moveTo(x, room.centreY - gauge * 0.8); context.lineTo(x, room.centreY + gauge * 0.8)
+                        x += unit * 0.016
+                    }
+                    context.stroke()
+                }
+                Fitting.FURNACE -> {
+                    val (x, _, radius) = crucible(room)
+                    context.beginPath()
+                    context.moveTo(x - radius * 0.5, room.y); context.lineTo(x - radius * 0.5, 0.0)
+                    context.moveTo(x + radius * 0.5, room.y); context.lineTo(x + radius * 0.5, 0.0)
+                    context.stroke()
+                }
+                Fitting.COOLANT -> {
+                    val x = room.x + room.w * 0.3
+                    context.beginPath()
+                    context.moveTo(x, room.bottom); context.lineTo(x, height)
+                    context.moveTo(x + unit * 0.012, room.bottom); context.lineTo(x + unit * 0.012, height)
+                    context.stroke()
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    /**
+     * The concrete everything stands on: rooms and corridors grown until they merge into one footprint,
+     * with a shadow under it, panel seams and wear on it.
+     */
+    private fun slab(grain: Grain) {
+        val sheet = document.createElement("canvas") as HTMLCanvasElement
+        sheet.width = layer.width
+        sheet.height = layer.height
+        val main = context
+        val pen = sheet.getContext("2d") as CanvasRenderingContext2D
+        pen.setTransform(layer.width / width, 0.0, 0.0, layer.height / height, 0.0, 0.0)
+        footprint(pen, 1.5, Plan.SLAB_EDGE)
+        footprint(pen, 0.0, Plan.SLAB)
+        // Only where the slab already is.
+        pen.globalCompositeOperation = "source-atop"
+        val step = unit * 0.1
+        pen.strokeStyle = "rgba(255, 255, 255, 0.028)"
+        pen.lineWidth = 1.0
+        pen.beginPath()
+        var x = step / 2
+        while (x < width) {
+            pen.moveTo(x, 0.0); pen.lineTo(x, height)
+            x += step
+        }
+        var y = step / 2
+        while (y < height) {
+            pen.moveTo(0.0, y); pen.lineTo(width, y)
+            y += step
+        }
+        pen.stroke()
+        repeat(14) {
+            val cx = grain.next() * width
+            val cy = grain.next() * height
+            val radius = unit * (0.03 + grain.next() * 0.06)
+            val stain = pen.createRadialGradient(cx, cy, 0.0, cx, cy, radius)
+            stain.addColorStop(0.0, "rgba(0, 0, 0, 0.22)")
+            stain.addColorStop(1.0, "rgba(0, 0, 0, 0)")
+            pen.fillStyle = stain
+            pen.fillRect(cx - radius, cy - radius, radius * 2, radius * 2)
+        }
+        repeat((width * height / 260).toInt()) {
+            pen.fillStyle = if (grain.next() < 0.5) "rgba(255, 255, 255, 0.045)" else "rgba(0, 0, 0, 0.14)"
+            pen.fillRect(grain.next() * width, grain.next() * height, 1.0, 1.0)
+        }
+        main.shadowColor = "rgba(0, 0, 0, 0.7)"
+        main.shadowBlur = unit * 0.04
+        main.shadowOffsetY = unit * 0.012
+        main.drawImage(sheet, 0.0, 0.0, width, height)
+        main.shadowColor = "transparent"
+        main.shadowBlur = 0.0
+        main.shadowOffsetY = 0.0
+    }
+
+    private fun footprint(pen: CanvasRenderingContext2D, grow: Double, colour: String) {
+        val margin = unit * 0.03 + grow
+        pen.fillStyle = colour
         for (zone in map.zones) {
             val around = box(zone)
-            rounded(Box(around.x - margin, around.y - margin, around.w + margin * 2, around.h + margin * 2), unit * 0.03)
-            context.fill()
+            val r = unit * 0.02
+            val x = around.x - margin
+            val y = around.y - margin - rise
+            val w = around.w + margin * 2
+            val h = around.h + margin * 2 + rise
+            pen.beginPath()
+            pen.moveTo(x + r, y)
+            pen.lineTo(x + w - r, y); pen.lineTo(x + w, y + r)
+            pen.lineTo(x + w, y + h - r); pen.lineTo(x + w - r, y + h)
+            pen.lineTo(x + r, y + h); pen.lineTo(x, y + h - r)
+            pen.lineTo(x, y + r)
+            pen.closePath()
+            pen.fill()
         }
-        corridors(unit * 0.106 + grow * 2, colour)
+        pen.strokeStyle = colour
+        pen.lineWidth = unit * 0.106 + grow * 2
+        pen.lineCap = CanvasLineCap.ROUND
+        for (path in map.paths) {
+            val from = map.zone(path.from) ?: continue
+            val to = map.zone(path.to) ?: continue
+            pen.beginPath()
+            pen.moveTo(px(from.x), py(from.y))
+            pen.lineTo(px(to.x), py(to.y))
+            pen.stroke()
+        }
+    }
+
+    /** Steel plates across every corridor: a joint every few steps. */
+    private fun plates() {
+        context.strokeStyle = Plan.PLATE
+        context.lineWidth = passage
+        context.lineCap = CanvasLineCap.BUTT
+        context.setLineDash(arrayOf(1.2, unit * 0.022))
+        for (path in map.paths) {
+            val from = map.zone(path.from) ?: continue
+            val to = map.zone(path.to) ?: continue
+            context.beginPath()
+            context.moveTo(px(from.x), py(from.y))
+            context.lineTo(px(to.x), py(to.y))
+            context.stroke()
+        }
+        context.setLineDash(emptyArray())
+    }
+
+    /** The border of a tactical display: corner brackets, a graticule, the name of the site and north. */
+    private fun frame() {
+        val inset = unit * 0.016
+        val arm = unit * 0.035
+        context.strokeStyle = Plan.FRAME
+        context.fillStyle = Plan.FRAME
+        context.lineWidth = max(unit * 0.003, 1.5)
+        context.lineCap = CanvasLineCap.BUTT
+        context.beginPath()
+        for ((cx, sx) in listOf(inset to 1.0, width - inset to -1.0)) {
+            for ((cy, sy) in listOf(inset to 1.0, height - inset to -1.0)) {
+                context.moveTo(cx + arm * sx, cy); context.lineTo(cx, cy); context.lineTo(cx, cy + arm * sy)
+            }
+        }
+        context.stroke()
+
+        val size = max(unit * 0.017, 8.0)
+        context.font = "600 ${size}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
+        context.lineWidth = 1.0
+        context.textBaseline = CanvasTextBaseline.MIDDLE
+        context.textAlign = CanvasTextAlign.CENTER
+        val columns = 12
+        context.beginPath()
+        for (column in 1 until columns) {
+            val x = width * column / columns
+            context.moveTo(x, height - inset); context.lineTo(x, height - inset - unit * 0.008)
+            context.moveTo(x, inset); context.lineTo(x, inset + unit * 0.008)
+        }
+        val rows = 8
+        for (row in 1 until rows) {
+            val y = height * row / rows
+            context.moveTo(inset, y); context.lineTo(inset + unit * 0.008, y)
+            context.moveTo(width - inset, y); context.lineTo(width - inset - unit * 0.008, y)
+        }
+        context.stroke()
+        context.globalAlpha = 0.75
+        for (column in 0 until columns) {
+            context.fillText(('A' + column).toString(), width * (column + 0.5) / columns, height - inset - size * 0.5)
+        }
+        for (row in 0 until rows) {
+            context.fillText("${row + 1}", width - inset - size * 0.6, height * (row + 0.5) / rows)
+        }
+        context.globalAlpha = 1.0
+
+        // Site name, top left.
+        context.textAlign = CanvasTextAlign.LEFT
+        context.textBaseline = CanvasTextBaseline.BOTTOM
+        val title = max(unit * 0.03, 12.0)
+        context.font = "700 ${title}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
+        context.fillStyle = "rgba(233, 238, 244, 0.72)"
+        val left = inset + unit * 0.014
+        val base = inset + unit * 0.012 + title
+        context.fillText(map.name.uppercase(), left, base)
+        context.font = "600 ${size}px 'Barlow Condensed', 'Arial Narrow', sans-serif"
+        context.fillStyle = Plan.FRAME
+        context.fillText("GROUND FLOOR", left, base + size * 1.25)
+
+        // North, bottom left.
+        val nx = inset + unit * 0.04
+        val ny = height - inset - unit * 0.07
+        val reach = unit * 0.026
+        context.strokeStyle = Plan.FRAME
+        context.lineWidth = 1.0
+        context.beginPath()
+        context.arc(nx, ny, reach, 0.0, 2 * PI)
+        context.stroke()
+        context.beginPath()
+        context.moveTo(nx, ny - reach * 0.82)
+        context.lineTo(nx + reach * 0.3, ny + reach * 0.45)
+        context.lineTo(nx, ny + reach * 0.2)
+        context.lineTo(nx - reach * 0.3, ny + reach * 0.45)
+        context.closePath()
+        context.fillStyle = "rgba(233, 238, 244, 0.72)"
+        context.fill()
+        context.textAlign = CanvasTextAlign.CENTER
+        context.textBaseline = CanvasTextBaseline.BOTTOM
+        context.fillStyle = Plan.FRAME
+        context.fillText("N", nx, ny - reach * 1.1)
     }
 
     private fun corridors(thickness: Double, colour: String) {
@@ -202,6 +589,8 @@ internal class FloorPlan(private val map: GameMap) {
         val border = unit * 0.014
         hazard(Box(floor.x, floor.y, floor.w, border))
         hazard(Box(floor.x, floor.bottom - border, floor.w, border))
+        hazard(Box(floor.x, floor.y + border, border, floor.h - border * 2))
+        hazard(Box(floor.right - border, floor.y + border, border, floor.h - border * 2))
         val reach = min(floor.w, floor.h) * 0.3
         context.strokeStyle = Plan.HAZARD_FAINT
         context.lineWidth = max(unit * 0.004, 1.5)
@@ -335,9 +724,7 @@ internal class FloorPlan(private val map: GameMap) {
 
     /** Furnace: a crucible glowing in one corner and the channel the metal runs down. */
     private fun furnace(floor: Box) {
-        val radius = min(floor.w, floor.h) * 0.24
-        val x = floor.right - radius * 1.25
-        val y = floor.y + radius * 1.25
+        val (x, y, radius) = crucible(floor)
         val glow = context.createRadialGradient(x, y, 0.0, x, y, radius * 2.6)
         glow.addColorStop(0.0, "rgba(${Plan.HEAT}, 0.34)")
         glow.addColorStop(1.0, "rgba(${Plan.HEAT}, 0)")
@@ -448,5 +835,15 @@ internal class FloorPlan(private val map: GameMap) {
         context.lineTo(box.x + r, box.bottom); context.quadraticCurveTo(box.x, box.bottom, box.x, box.bottom - r)
         context.lineTo(box.x, box.y + r); context.quadraticCurveTo(box.x, box.y, box.x + r, box.y)
         context.closePath()
+    }
+}
+
+/** A small repeatable source of numbers in [0, 1): the same site always wears the same way. */
+private class Grain(seed: Int) {
+    private var state = seed.toLong() and 0x7fffffff or 1
+
+    fun next(): Double {
+        state = (state * 48_271) % 2_147_483_647
+        return state / 2_147_483_647.0
     }
 }

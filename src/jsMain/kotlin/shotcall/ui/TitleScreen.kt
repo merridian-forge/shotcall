@@ -1,6 +1,7 @@
 package shotcall.ui
 
 import kotlinx.browser.window
+import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.KeyboardEvent
 
@@ -11,8 +12,14 @@ class TitleScreen(private val app: App) : Screen {
     private var allTime = false
     private lateinit var boardBody: HTMLElement
     private lateinit var tabs: List<HTMLElement>
+    private lateinit var backdrop: MapView
+    private var frame: Int? = null
 
     override val element: HTMLElement = el("main", "title") {
+        // The map itself, laid flat behind the page like a planning table, playing situations to nobody.
+        val table = add("canvas", "title-map") as HTMLCanvasElement
+        table.setAttribute("aria-hidden", "true")
+        backdrop = MapView(table, app.map, app.reducedMotion)
         add("section", "title-intro") {
             add("p", "eyebrow", "Game sense, on the clock")
             add("h1", "wordmark", "Shotcall")
@@ -53,6 +60,21 @@ class TitleScreen(private val app: App) : Screen {
     init {
         period(false)
         rest()
+        frame = window.requestAnimationFrame(::animate)
+    }
+
+    /** Shows one situation after another on the table: first as it stands, then with the right call played out. */
+    private fun animate(timeMs: Double) {
+        val pool = app.scenarios
+        if (pool.isNotEmpty()) {
+            val slot = if (app.reducedMotion) 0 else (timeMs / SLOT_MS).toInt()
+            val within = timeMs - slot * SLOT_MS
+            val played = if (app.reducedMotion || within < SLOT_MS / 2) null else within - SLOT_MS / 2
+            backdrop.draw(pool[slot % pool.size], timeMs, played)
+        } else {
+            backdrop.draw(null, timeMs)
+        }
+        frame = window.requestAnimationFrame(::animate)
     }
 
     override fun onKey(event: KeyboardEvent): Boolean = when (event.code) {
@@ -75,6 +97,8 @@ class TitleScreen(private val app: App) : Screen {
     override fun dispose() {
         idle?.let(window::clearTimeout)
         idle = null
+        frame?.let(window::cancelAnimationFrame)
+        frame = null
     }
 
     /** Restarts the wait before the game starts playing by itself. */
@@ -104,5 +128,6 @@ class TitleScreen(private val app: App) : Screen {
     private companion object {
         const val IDLE_MS = 20_000
         const val ROWS = 8
+        const val SLOT_MS = 5_000.0
     }
 }
