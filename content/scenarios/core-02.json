@@ -99,11 +99,11 @@
       "them": [{ "zone": "north-lane", "seen": true }, { "zone": "north-lane", "seen": true }, { "zone": "north-lane", "seen": true }, { "zone": "north-lane", "seen": true }, { "zone": "north-lane", "seen": true }],
       "themAlive": 5,
       "economy": "full",
-      "prompt": "Five attackers on the Catwalk. You are two at North, help is 8 s away.",
+      "prompt": "Five attackers on the Catwalk. You are two at North, the rest 5 to 13 s away.",
       "calls": ["Hold the pad and fight", "Fall back to the Furnace, wait", "Push into the Catwalk"],
       "best": 1,
       "play": [{ "from": "north-pad", "to": "north-back" }, { "from": "link", "to": "north-back" }],
-      "why": "Two against five loses the pad and both players; giving ground for 8 s turns it into a five-player retake.",
+      "why": "Two against five loses the pad and both players; 13 s in the Furnace bring all five together for the retake.",
       "tags": ["numbers", "retake", "time"],
       "difficulty": 2
     },

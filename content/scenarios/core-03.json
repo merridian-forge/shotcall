@@ -30,10 +30,10 @@
       "themAlive": 2,
       "economy": "full",
       "prompt": "Relay armed South. One defender in the Coolant room, one not located.",
-      "calls": ["Both watch the Coolant room", "One watches the Tunnel behind you", "Both push the Coolant room"],
+      "calls": ["Both watch the Coolant room", "One watches the Crane hall", "Both push the Coolant room"],
       "best": 1,
       "play": [{ "from": "south-pad", "to": "south-pad" }],
-      "why": "One defender is in front; the other is not located and the Tunnel leads behind you: one angle each covers both.",
+      "why": "One defender is in front; the other is not located and the Crane hall opens onto the pad: one angle each covers both.",
       "tags": ["information", "post-plant"],
       "difficulty": 2
     },
