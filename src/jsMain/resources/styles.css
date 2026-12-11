@@ -768,7 +768,7 @@ kbd {
 .demo-banner {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--gap) * 2.4);
+  bottom: calc(var(--gap) * 5);
   transform: translateX(-50%);
   display: flex;
   flex-wrap: wrap;

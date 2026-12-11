@@ -215,8 +215,8 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         val radius = unit * 0.026
         val zoneWidth = px(zone.w)
         val zoneHeight = py(zone.h)
-        // A full team fits on one line of a lane when the players stand a little closer together.
-        val tightest = ((zoneWidth - radius) / (radius * 2.2)).toInt().coerceAtLeast(1)
+        // A full team fits on one line of a lane when the players overlap a little, like stacked chips.
+        val tightest = ((zoneWidth - radius) / (radius * 1.8)).toInt().coerceAtLeast(1)
         val step = if (count <= tightest) min(radius * 2.6, (zoneWidth - radius) / count) else radius * 2.6
         val perRow = ((zoneWidth - radius) / step + 0.001).toInt().coerceIn(1, count)
         val rows = ceil(count / perRow.toDouble()).toInt()

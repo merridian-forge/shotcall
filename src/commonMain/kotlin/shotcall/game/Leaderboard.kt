@@ -82,6 +82,6 @@ class Leaderboard private constructor(val entries: List<Entry>) {
         }
 
         private const val MAX_ANSWERS = 1_000
-        private const val MAX_SCORE = 1_000_000
+        private const val MAX_SCORE = 99_999
     }
 }
