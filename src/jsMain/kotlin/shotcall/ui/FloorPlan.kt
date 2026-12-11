@@ -70,7 +70,6 @@ internal class Box(val x: Double, val y: Double, val w: Double, val h: Double) {
     val bottom get() = y + h
     val centreX get() = x + w / 2
     val centreY get() = y + h / 2
-    fun inset(by: Double) = Box(x + by, y + by, max(w - by * 2, 0.0), max(h - by * 2, 0.0))
 }
 
 /**
@@ -501,7 +500,7 @@ internal class FloorPlan(private val map: GameMap) {
             context.fillText(('A' + column).toString(), width * (column + 0.5) / columns, height - inset - size * 0.5)
         }
         for (row in 0 until rows) {
-            context.fillText("${row + 1}", width - inset - size * 0.6, height * (row + 0.5) / rows)
+            context.fillText((row + 1).toString(), width - inset - size * 0.6, height * (row + 0.5) / rows)
         }
         context.globalAlpha = 1.0
 

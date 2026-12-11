@@ -12,10 +12,10 @@ class Sound(private val isMuted: () -> Boolean) {
         }
         val constructor: dynamic = js("window.AudioContext || window.webkitAudioContext")
         if (constructor != null) {
-            try {
-                context = js("new constructor()")
+            context = try {
+                js("new constructor()")
             } catch (_: Throwable) {
-                context = null
+                null
             }
         }
     }
@@ -31,7 +31,7 @@ class Sound(private val isMuted: () -> Boolean) {
         tone(120.0, 0.10, 0.24, "sawtooth", 0.10)
     }
 
-    fun tick() = tone(880.0, 0.0, 0.04, "square", 0.05)
+    fun tick(): Unit = tone(880.0, 0.0, 0.04, "square", 0.05)
 
     fun start() {
         tone(392.0, 0.0, 0.10, "triangle", 0.14)

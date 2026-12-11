@@ -28,7 +28,7 @@ fun HTMLElement.button(classes: String, label: String? = null, onPress: () -> Un
 }
 
 fun HTMLElement.clear() {
-    while (firstChild != null) removeChild(firstChild!!)
+    while (true) removeChild(firstChild ?: break)
 }
 
 fun HTMLElement.toggle(name: String, on: Boolean) {

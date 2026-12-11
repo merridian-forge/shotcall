@@ -52,7 +52,7 @@ class Leaderboard private constructor(val entries: List<Entry>) {
         private val json = Json { ignoreUnknownKeys = true }
         private val order = compareByDescending<Entry> { it.score }.thenBy { it.at }
 
-        val EMPTY = Leaderboard(emptyList())
+        val EMPTY: Leaderboard = Leaderboard(emptyList())
 
         fun of(entries: List<Entry>): Leaderboard = Leaderboard(entries.map(::sane).sortedWith(order).take(CAPACITY))
 

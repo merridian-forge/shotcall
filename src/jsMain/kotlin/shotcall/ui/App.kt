@@ -43,13 +43,13 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
         showTitle()
     }
 
-    fun showTitle() = show(TitleScreen(this))
+    fun showTitle(): Unit = show(TitleScreen(this))
 
-    fun play(players: Int, demo: Boolean = false) = show(PlayScreen(this, players, demo))
+    fun play(players: Int, demo: Boolean = false): Unit = show(PlayScreen(this, players, demo))
 
-    fun showResult(score: PlayerScore) = show(ResultScreen(this, score))
+    fun showResult(score: PlayerScore): Unit = show(ResultScreen(this, score))
 
-    fun showDuelResult(scores: List<PlayerScore>) = show(DuelResultScreen(this, scores))
+    fun showDuelResult(scores: List<PlayerScore>): Unit = show(DuelResultScreen(this, scores))
 
     fun toggleMute() {
         store.muted = !store.muted

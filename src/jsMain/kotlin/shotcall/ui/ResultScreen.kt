@@ -79,9 +79,9 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
         return true
     }
 
-    override fun onActivity() = idle.rest()
+    override fun onActivity(): Unit = idle.rest()
 
-    override fun dispose() = idle.stop()
+    override fun dispose(): Unit = idle.stop()
 
     private fun entry() {
         body.clear()
@@ -206,7 +206,7 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
         else -> false
     }
 
-    override fun onActivity() = idle.rest()
+    override fun onActivity(): Unit = idle.rest()
 
-    override fun dispose() = idle.stop()
+    override fun dispose(): Unit = idle.stop()
 }

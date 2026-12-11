@@ -12,7 +12,7 @@ import shotcall.model.Side
  * clocks that fit the round rules.
  */
 object PackValidator {
-    const val TEAM_SIZE = 5
+    private const val TEAM_SIZE = 5
     private val ID = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
 
     fun validate(pack: ScenarioPack, map: GameMap): List<String> {
@@ -83,8 +83,8 @@ object PackValidator {
         return problems
     }
 
-    const val CALLS = 3
-    const val MAX_CALL = 34
-    const val MAX_PROMPT = 90
-    const val MAX_WHY = 140
+    private const val CALLS = 3
+    private const val MAX_CALL = 34
+    private const val MAX_PROMPT = 90
+    private const val MAX_WHY = 140
 }

@@ -92,7 +92,7 @@ class TitleScreen(private val app: App) : Screen {
         else -> utilityKey(app, event.code, refreshUtility)
     }
 
-    override fun onActivity() = rest()
+    override fun onActivity(): Unit = rest()
 
     override fun dispose() {
         idle?.let(window::clearTimeout)
