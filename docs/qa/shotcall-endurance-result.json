@@ -1,0 +1,427 @@
+{
+  "kit_sha256": "938e3dd8dbdb1107830d378e6d7ce328db7b4ba00b9e572f7509b7d93fef4efb",
+  "javascript_sha256": "9ace31d323de2980e6564110370a584b9895e3658e160cb453668a6e81998f0e",
+  "plan": [
+    "solo",
+    "duel",
+    "abandon-solo",
+    "solo",
+    "skip",
+    "abandon-duel",
+    "duel",
+    "solo",
+    "abandon-solo",
+    "solo",
+    "duel",
+    "abandon-duel",
+    "solo",
+    "abandon-solo",
+    "solo",
+    "skip",
+    "abandon-duel",
+    "duel",
+    "abandon-solo",
+    "solo"
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "mode": "solo",
+      "countdown_s": 3.381,
+      "first_accepted_s": 0.013,
+      "played_s": 76.117,
+      "automated_decisions": 45,
+      "tag": "S01",
+      "score": "32,058",
+      "turn_and_handoff_s": 79.682,
+      "spectator_scores": 1,
+      "spectator_duels": 0,
+      "elapsed_s": 79.682,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 8666768,
+        "Nodes": 434,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 2,
+      "mode": "duel",
+      "countdown_s": 3.345,
+      "first_accepted_s": 0.007,
+      "played_s": 76.225,
+      "automated_decisions": 23,
+      "duel": [
+        "15,743",
+        "0",
+        "Player 1 wins"
+      ],
+      "turn_and_handoff_s": 79.603,
+      "spectator_scores": 1,
+      "spectator_duels": 1,
+      "elapsed_s": 159.285,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 7121672,
+        "Nodes": 412,
+        "Documents": 1,
+        "JSEventListeners": 46
+      }
+    },
+    {
+      "round": 3,
+      "mode": "abandon-solo",
+      "countdown_s": 3.351,
+      "idle_s": 11.856,
+      "turn_and_handoff_s": 15.212,
+      "spectator_scores": 1,
+      "spectator_duels": 1,
+      "elapsed_s": 174.498,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 8401796,
+        "Nodes": 102,
+        "Documents": 1,
+        "JSEventListeners": 36
+      }
+    },
+    {
+      "round": 4,
+      "mode": "solo",
+      "countdown_s": 3.327,
+      "first_accepted_s": 0.007,
+      "played_s": 76.161,
+      "automated_decisions": 45,
+      "tag": "S04",
+      "score": "32,034",
+      "turn_and_handoff_s": 79.672,
+      "spectator_scores": 2,
+      "spectator_duels": 1,
+      "elapsed_s": 254.171,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 11947512,
+        "Nodes": 487,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 5,
+      "mode": "skip",
+      "countdown_s": 3.347,
+      "first_accepted_s": 0.003,
+      "played_s": 76.136,
+      "automated_decisions": 45,
+      "turn_and_handoff_s": 79.557,
+      "spectator_scores": 2,
+      "spectator_duels": 1,
+      "elapsed_s": 333.728,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 11847132,
+        "Nodes": 444,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 6,
+      "mode": "abandon-duel",
+      "countdown_s": 3.351,
+      "idle_s": 11.861,
+      "turn_and_handoff_s": 15.216,
+      "spectator_scores": 2,
+      "spectator_duels": 1,
+      "elapsed_s": 348.945,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 8008160,
+        "Nodes": 111,
+        "Documents": 1,
+        "JSEventListeners": 36
+      }
+    },
+    {
+      "round": 7,
+      "mode": "duel",
+      "countdown_s": 3.324,
+      "first_accepted_s": 0.007,
+      "played_s": 76.249,
+      "automated_decisions": 23,
+      "duel": [
+        "15,748",
+        "0",
+        "Player 1 wins"
+      ],
+      "turn_and_handoff_s": 79.595,
+      "spectator_scores": 2,
+      "spectator_duels": 2,
+      "elapsed_s": 428.54,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 9746604,
+        "Nodes": 356,
+        "Documents": 1,
+        "JSEventListeners": 46
+      }
+    },
+    {
+      "round": 8,
+      "mode": "solo",
+      "countdown_s": 3.346,
+      "first_accepted_s": 0.003,
+      "played_s": 76.208,
+      "automated_decisions": 45,
+      "tag": "S08",
+      "score": "32,034",
+      "turn_and_handoff_s": 79.713,
+      "spectator_scores": 3,
+      "spectator_duels": 2,
+      "elapsed_s": 508.254,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 8412492,
+        "Nodes": 560,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 9,
+      "mode": "abandon-solo",
+      "countdown_s": 3.34,
+      "idle_s": 11.854,
+      "turn_and_handoff_s": 15.198,
+      "spectator_scores": 3,
+      "spectator_duels": 2,
+      "elapsed_s": 523.453,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 6261212,
+        "Nodes": 120,
+        "Documents": 1,
+        "JSEventListeners": 36
+      }
+    },
+    {
+      "round": 10,
+      "mode": "solo",
+      "countdown_s": 3.324,
+      "first_accepted_s": 0.005,
+      "played_s": 76.187,
+      "automated_decisions": 45,
+      "tag": "S10",
+      "score": "32,039",
+      "turn_and_handoff_s": 79.68,
+      "spectator_scores": 4,
+      "spectator_duels": 2,
+      "elapsed_s": 603.134,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 8174312,
+        "Nodes": 455,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 11,
+      "mode": "duel",
+      "countdown_s": 3.352,
+      "first_accepted_s": 0.004,
+      "played_s": 76.233,
+      "automated_decisions": 23,
+      "duel": [
+        "15,743",
+        "0",
+        "Player 1 wins"
+      ],
+      "turn_and_handoff_s": 79.612,
+      "spectator_scores": 4,
+      "spectator_duels": 3,
+      "elapsed_s": 682.747,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 11070320,
+        "Nodes": 411,
+        "Documents": 1,
+        "JSEventListeners": 46
+      }
+    },
+    {
+      "round": 12,
+      "mode": "abandon-duel",
+      "countdown_s": 3.352,
+      "idle_s": 11.854,
+      "turn_and_handoff_s": 15.213,
+      "spectator_scores": 4,
+      "spectator_duels": 3,
+      "elapsed_s": 697.961,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 8360804,
+        "Nodes": 129,
+        "Documents": 1,
+        "JSEventListeners": 36
+      }
+    },
+    {
+      "round": 13,
+      "mode": "solo",
+      "countdown_s": 3.33,
+      "first_accepted_s": 0.003,
+      "played_s": 76.147,
+      "automated_decisions": 45,
+      "tag": "S13",
+      "score": "32,034",
+      "turn_and_handoff_s": 79.649,
+      "spectator_scores": 5,
+      "spectator_duels": 3,
+      "elapsed_s": 777.611,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 6753988,
+        "Nodes": 483,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 14,
+      "mode": "abandon-solo",
+      "countdown_s": 3.351,
+      "idle_s": 11.848,
+      "turn_and_handoff_s": 15.202,
+      "spectator_scores": 5,
+      "spectator_duels": 3,
+      "elapsed_s": 792.814,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 6277832,
+        "Nodes": 138,
+        "Documents": 1,
+        "JSEventListeners": 36
+      }
+    },
+    {
+      "round": 15,
+      "mode": "solo",
+      "countdown_s": 3.321,
+      "first_accepted_s": 0.005,
+      "played_s": 76.146,
+      "automated_decisions": 45,
+      "tag": "S15",
+      "score": "32,034",
+      "turn_and_handoff_s": 79.643,
+      "spectator_scores": 6,
+      "spectator_duels": 3,
+      "elapsed_s": 872.457,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 9778332,
+        "Nodes": 489,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 16,
+      "mode": "skip",
+      "countdown_s": 3.349,
+      "first_accepted_s": 0.003,
+      "played_s": 76.17,
+      "automated_decisions": 45,
+      "turn_and_handoff_s": 79.579,
+      "spectator_scores": 6,
+      "spectator_duels": 3,
+      "elapsed_s": 952.037,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 14418904,
+        "Nodes": 568,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    },
+    {
+      "round": 17,
+      "mode": "abandon-duel",
+      "countdown_s": 3.35,
+      "idle_s": 11.862,
+      "turn_and_handoff_s": 15.216,
+      "spectator_scores": 6,
+      "spectator_duels": 3,
+      "elapsed_s": 967.254,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 6296404,
+        "Nodes": 147,
+        "Documents": 1,
+        "JSEventListeners": 36
+      }
+    },
+    {
+      "round": 18,
+      "mode": "duel",
+      "countdown_s": 3.323,
+      "first_accepted_s": 0.005,
+      "played_s": 76.177,
+      "automated_decisions": 23,
+      "duel": [
+        "15,748",
+        "0",
+        "Player 1 wins"
+      ],
+      "turn_and_handoff_s": 79.546,
+      "spectator_scores": 6,
+      "spectator_duels": 4,
+      "elapsed_s": 1046.802,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 10737556,
+        "Nodes": 444,
+        "Documents": 1,
+        "JSEventListeners": 46
+      }
+    },
+    {
+      "round": 19,
+      "mode": "abandon-solo",
+      "countdown_s": 3.354,
+      "idle_s": 11.851,
+      "turn_and_handoff_s": 15.211,
+      "spectator_scores": 6,
+      "spectator_duels": 4,
+      "elapsed_s": 1062.013,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 6411404,
+        "Nodes": 147,
+        "Documents": 1,
+        "JSEventListeners": 36
+      }
+    },
+    {
+      "round": 20,
+      "mode": "solo",
+      "countdown_s": 3.327,
+      "first_accepted_s": 0.006,
+      "played_s": 76.177,
+      "automated_decisions": 45,
+      "tag": "S20",
+      "score": "32,034",
+      "turn_and_handoff_s": 79.665,
+      "spectator_scores": 7,
+      "spectator_duels": 4,
+      "elapsed_s": 1141.679,
+      "renderer_metrics": {
+        "JSHeapUsedSize": 9891444,
+        "Nodes": 505,
+        "Documents": 1,
+        "JSEventListeners": 83
+      }
+    }
+  ],
+  "network": "all non-loopback page requests blocked; Chrome proxy points to closed loopback port with only implicit localhost bypass; no change to physical Wi-Fi or OS network",
+  "clock": "uninstrumented real monotonic wall time; no virtual browser clock",
+  "browser": "158.0.8127.107",
+  "duration_s": 1141.79,
+  "passes": 20,
+  "player_or_live_spectator_reloads": 0,
+  "durable_solos": {
+    "S01": "32,058",
+    "S04": "32,034",
+    "S08": "32,034",
+    "S10": "32,039",
+    "S13": "32,034",
+    "S15": "32,034",
+    "S20": "32,034"
+  },
+  "durable_duels_count": 4,
+  "blocked_requests": [],
+  "page_errors": [],
+  "fresh_spectator_exact_match": true
+}
