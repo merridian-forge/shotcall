@@ -10,10 +10,13 @@ Neither a game server account nor an internet connection is needed, even for the
 3. Press **Enter** for solo or **D** for two-player duel. The game returns to the
    title after 12 seconds without an accepted choice in booth mode; it doesn't
    save a score for that abandoned run.
-4. To stop the local server, press **Ctrl+C** in the terminal.
+4. For a live audience display, open **http://127.0.0.1:8765/?spectator=1** in a
+   second window of the same browser profile. Move that window to the second screen.
+   Scores and recent duels update automatically. This does not link separate computers.
+5. To stop the local server, press **Ctrl+C** in the terminal.
 
 The launcher listens only on this computer. Use the same browser profile and
-the exact same URL between events if you want to keep its local scores. The
+the same address and port between events if you want to keep its local scores. The
 online site and the offline kit do not share scores; private browser mode can
 erase scores when closed.
 
@@ -23,7 +26,11 @@ Disconnect Wi-Fi before opening the URL. Start solo and leave it alone;
 the home screen should return about 12 seconds after the countdown. Start
 a new run, answer a few choices, then check that the normal results screen
 allows a tag or Skip. Start a duel and confirm that the left and right keys
-control different scores. Repeat with the next visitor without reloading.
+control different scores. On the spectator screen, confirm that a saved solo
+score and a completed duel appear without refreshing. Reload the spectator
+screen to check they are still there. Repeat with the next visitor without reloading.
+If you see a storage warning, allow local browser storage or use a regular
+browser window. The player's result remains available to retry or skip.
 
 ## Build a new kit from source
 
