@@ -122,6 +122,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     override fun dispose() {
+        if (!demo) app.sound.stopMusic()
         frameRequest?.let(window::cancelAnimationFrame)
         exitTimer?.let(window::clearTimeout)
         frameRequest = null
@@ -176,7 +177,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private fun begin(now: Long) {
         overlay.toggle("is-on", false)
         session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now).also(::sync)
-        if (!demo) app.sound.start()
+        if (!demo) {
+            app.sound.start()
+            app.sound.startMusic()
+        }
     }
 
     /** Brings the page in line with the session after anything that may have changed its phase. */
@@ -240,6 +244,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             app.showTitle()
             return
         }
+        app.sound.stopMusic()
         app.sound.finish()
         overlay.toggle("is-on", true)
         overlayFigure.textContent = "Time"
@@ -254,6 +259,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         timeText.textContent = clock(seconds)
         timeFill.style.width = "${left * 100.0 / rules.sessionMs}%"
         element.toggle("is-ending", seconds <= ENDING_SECONDS)
+        if (!demo) app.sound.hurry(seconds <= HURRY_SECONDS)
         if (!demo && seconds in 1..ENDING_SECONDS && seconds != lastTick) {
             lastTick = seconds
             app.sound.tick()
@@ -394,6 +400,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         const val COUNTDOWN_MS = 3_000L
         const val FINISH_PAUSE_MS = 1_400
         const val ENDING_SECONDS = 5
+        const val HURRY_SECONDS = 10
         const val BOT_FASTEST_MS = 1_900L
         const val BOT_SLOWEST_MS = 3_400L
         const val BOT_ACCURACY = 0.8

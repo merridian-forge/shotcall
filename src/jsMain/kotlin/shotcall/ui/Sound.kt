@@ -1,8 +1,14 @@
 package shotcall.ui
 
-/** Short synthesised cues. Nothing is loaded from the network and nothing plays before the first input. */
+import kotlinx.browser.window
+
+/** Short synthesised cues and a quiet run loop. Nothing is loaded from the network and nothing plays before the first input. */
 class Sound(private val isMuted: () -> Boolean) {
     private var context: dynamic = null
+    private var music: Int? = null
+    private var nextStep = 0.0
+    private var step = 0
+    private var urgent = false
 
     /** Browsers only allow audio after a user gesture; call this from one. */
     fun unlock() {
@@ -45,6 +51,49 @@ class Sound(private val isMuted: () -> Boolean) {
         tone(392.0, 0.28, 0.30, "triangle", 0.14)
     }
 
+    /**
+     * Starts the loop that runs under a run: a bass line on the beat and a soft arpeggio, at 120 beats a minute.
+     * Steps are scheduled a little ahead on the audio clock, so a slow frame never makes the music stumble.
+     */
+    fun startMusic() {
+        stopMusic()
+        val audio = context ?: return
+        urgent = false
+        step = 0
+        nextStep = (audio.currentTime as Double) + 0.05
+        music = window.setInterval({ schedule() }, SCHEDULE_MS)
+    }
+
+    /** The last seconds of a run: the arpeggio doubles its pace. */
+    fun hurry(on: Boolean) {
+        urgent = on
+    }
+
+    fun stopMusic() {
+        music?.let(window::clearInterval)
+        music = null
+    }
+
+    private fun schedule() {
+        val audio = context ?: return stopMusic()
+        val now = audio.currentTime as Double
+        if (nextStep < now) nextStep = now + 0.02
+        while (nextStep < now + LOOKAHEAD_S) {
+            val delay = nextStep - now
+            val bar = (step / 8) % BASS.size
+            val root = BASS[bar]
+            if (step % 4 == 0) tone(root, delay, 0.22, "triangle", 0.07)
+            if (step % 4 == 2) tone(root * 2, delay, 0.08, "triangle", 0.035)
+            if (urgent || step % 2 == 0) {
+                val ratio = ARPEGGIO[step % ARPEGGIO.size].let { if (it == MINOR_THIRD && bar != 0) MAJOR_THIRD else it }
+                val note = root * 4 * ratio
+                tone(note, delay, 0.07, "sine", if (urgent) 0.03 else 0.022)
+            }
+            step++
+            nextStep += STEP_S
+        }
+    }
+
     private fun tone(frequency: Double, delay: Double, duration: Double, shape: String, volume: Double) {
         val audio = context ?: return
         if (isMuted()) return
@@ -63,5 +112,22 @@ class Sound(private val isMuted: () -> Boolean) {
         } catch (_: Throwable) {
             // A sound that cannot play must never stop the game.
         }
+    }
+
+    private companion object {
+        const val SCHEDULE_MS = 50
+        const val LOOKAHEAD_S = 0.2
+
+        /** An eighth note at 120 beats a minute. */
+        const val STEP_S = 0.25
+
+        /** A minor, F, C, G: one bar each. */
+        val BASS = doubleArrayOf(55.0, 43.65, 65.41, 49.0)
+
+        const val MINOR_THIRD = 1.1892
+        const val MAJOR_THIRD = 1.2599
+
+        /** Root, third, fifth, octave, as frequency ratios; the third is major on every chord but A minor. */
+        val ARPEGGIO = doubleArrayOf(1.0, MINOR_THIRD, 1.4983, 2.0, 1.4983, MINOR_THIRD)
     }
 }
