@@ -25,7 +25,7 @@ class EntryAssets(HTMLParser):
         info = dict(attrs)
         if tag == "script" and "src" in info:
             self.paths.add(info["src"])
-        if tag == "link" and info.get("rel") == "stylesheet":
+        if tag == "link" and info.get("rel") in ("stylesheet", "icon"):
             self.paths.add(info["href"])
 
 
@@ -58,7 +58,7 @@ def smoke(archive: Path):
             index = get(ROOT_URL + "?booth=1")
             assets = EntryAssets()
             assets.feed(index.decode("utf-8"))
-            if not {"shotcall.js", "styles.css"} <= assets.paths:
+            if not {"shotcall.js", "styles.css", "shotcall.svg"} <= assets.paths:
                 raise RuntimeError("Expected production script and stylesheet were not linked.")
             fetched = {"index.html"}
             for path in sorted(assets.paths):

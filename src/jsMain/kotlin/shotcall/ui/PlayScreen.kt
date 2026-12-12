@@ -30,6 +30,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private var boothIdle: BoothIdle? = null
     private var shown: Phase? = null
     private var scenario: Scenario? = null
+    private var disposed = false
     private var frameRequest: Int? = null
     private var exitTimer: Int? = null
     private var lastTick = -1
@@ -127,6 +128,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     override fun dispose() {
         if (!demo) app.sound.stopMusic()
+        disposed = true
         frameRequest?.let(window::cancelAnimationFrame)
         exitTimer?.let(window::clearTimeout)
         frameRequest = null
@@ -150,10 +152,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         val current = session ?: return
         val now = app.now()
         if (leaveAbandonedRun(current, now)) return
-        if (current.call(player, slot, now)) {
-            boothIdle?.acceptedCall(now)
-            sync(current)
-        }
+        if (current.call(player, slot, now)) boothIdle?.acceptedCall(now)
+        sync(current)
     }
 
     private fun frame(time: Double) {
@@ -167,6 +167,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             if (demo) bot(current, now)
             current.advance(now)
             sync(current)
+            if (disposed) return
             timers(current, now)
         }
         frameTime = time
@@ -274,7 +275,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             app.store.pendingScore = Json.encodeToString(PlayerScore.serializer(), scores[0])
         }
 
-        exitTimer = window.setTimeout({ if (players == 2) app.showDuelResult(scores) else app.showResult(scores[0]) }, FINISH_PAUSE_MS)
+        val review = current.review
+        exitTimer = window.setTimeout({
+            if (players == 2) app.showDuelResult(scores, review) else app.showResult(scores[0], review)
+        }, FINISH_PAUSE_MS)
     }
 
     private fun timers(current: Session, now: Long) {

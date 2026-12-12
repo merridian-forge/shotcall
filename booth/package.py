@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "build/dist/js/productionExecutable"
 GAME_FILES = (
     "index.html",
+    "shotcall.svg",
     "shotcall.js",
     "shotcall.js.map",
     "styles.css",

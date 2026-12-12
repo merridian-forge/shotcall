@@ -94,3 +94,23 @@ licensed match data for a booth; those packs are loaded from disk and are never 
   screens go back to the front page after 40 s.
 - A run cannot be paused. Leaving the tab ends it without a score.
 - Tags on the board are three letters or digits, arcade style.
+
+### After the buzzer
+
+The results page keeps the calls from this run in memory. Open **Review your calls** to revisit
+the first miss, then move through the rounds in either direction. A duel shows each seat's actual
+choice and response time next to the correct call and the tactical explanation. A full six-second
+timeout counts as a miss. If the run cuts a decision short, only calls already made count.
+The debrief is discarded when the player leaves the result screen. The leaderboard stores only totals.
+
+
+### Tournament integration notes
+
+The debrief compares the exact choices shown during the live run. Reload can recover an unsigned
+solo score, but not the round history, and the recovered result says so explicitly. The spectator
+does not receive unsigned runs or debrief history.
+
+Input arriving after the displayed turn expires cannot answer a later, unseen turn, and an
+in-progress reveal ends on the session buzzer. The existing score policy is unchanged: if the
+session buzzer cuts off a decision, absent calls do not count as attempts, including when the
+decision deadline coincides exactly with the buzzer. Only accepted inputs reset the booth timer.
