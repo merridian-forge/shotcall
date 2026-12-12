@@ -1,10 +1,12 @@
 # Shotcall: 20-turn booth endurance check
 
 **Result: 20 of 20 consecutive normal-speed turns passed in 19 minutes 1.79 seconds.**
-This is an automated browser test of the same production JavaScript served by
-[Shotcall on GitHub Pages](https://merridian-forge.github.io/shotcall/) at merge commit
-[`e2b169e`](https://github.com/merridian-forge/shotcall/commit/e2b169eb4b19bea61628e83385ac49e410a597f9).
-It is not a visitor or physical booth test.
+This is a historical automated browser test of the production JavaScript originally
+deployed to GitHub Pages from merge commit
+[`e2b169e`](https://github.com/merridian-forge/shotcall/commit/e2b169eb4b19bea61628e83385ac49e410a597f9)
+and unchanged at the documentation merge `5a3474e`. It is not a visitor or physical
+booth test. The subsequent [first-visitor layout qualification](first-visitor-viewport.md)
+used a different browser bundle; this 20-turn run did not test that newer bundle.
 
 ## Setup
 
