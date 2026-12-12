@@ -1,0 +1,61 @@
+{
+  "measured_kit_sha256": "938e3dd8dbdb1107830d378e6d7ce328db7b4ba00b9e572f7509b7d93fef4efb",
+  "members": {
+    "LICENSE": {
+      "bytes": 1070,
+      "sha256": "6eacc1c7df0f180a62c091a3458bf9479e41814d66baa35255f90d02c298a8fd"
+    },
+    "START-HERE.md": {
+      "bytes": 2260,
+      "sha256": "25745a6e040f8576727c6f437fd0015e4c94aaeb297d9cef911842e74900e846"
+    },
+    "game/fonts/OFL.txt": {
+      "bytes": 6014,
+      "sha256": "4877e0c1b66f0b16cc3ebc4801c4def24c06252f618b9229428b20c7387aa0c0"
+    },
+    "game/fonts/barlow-condensed-latin-600-normal.woff2": {
+      "bytes": 22308,
+      "sha256": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66"
+    },
+    "game/fonts/barlow-condensed-latin-700-normal.woff2": {
+      "bytes": 22444,
+      "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8"
+    },
+    "game/fonts/barlow-latin-400-normal.woff2": {
+      "bytes": 22196,
+      "sha256": "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b"
+    },
+    "game/fonts/barlow-latin-500-normal.woff2": {
+      "bytes": 22008,
+      "sha256": "cd759df8ef9efc98fee14307b4eb5ba27f08b1f8f2f3ad2872432e25c89907a8"
+    },
+    "game/fonts/barlow-latin-600-normal.woff2": {
+      "bytes": 22772,
+      "sha256": "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3"
+    },
+    "game/index.html": {
+      "bytes": 820,
+      "sha256": "1a044b28e6df3b65aae73b57df851390dd641adf1864cd4195bfd0df3e5cdedc"
+    },
+    "game/shotcall.js": {
+      "bytes": 338663,
+      "sha256": "9ace31d323de2980e6564110370a584b9895e3658e160cb453668a6e81998f0e"
+    },
+    "game/shotcall.js.map": {
+      "bytes": 416088,
+      "sha256": "ad5b7def530d19ed4eb4ced37bf496452821580a32e111a088bb8cebb2848e38"
+    },
+    "game/shotcall.svg": {
+      "bytes": 270,
+      "sha256": "97b05eff48885655c8d0937cf8c81fdee9efd8873e8f6258b70631dfb571ea19"
+    },
+    "game/styles.css": {
+      "bytes": 26950,
+      "sha256": "b87356d3cdc493d4bc30204d5d12d2e80956a1bc548c682c6eefeb58d7c6d51d"
+    },
+    "launch.py": {
+      "bytes": 1294,
+      "sha256": "e844d0f5968c58047481d1125d6669d293755d534a31b02ed9225c929c04a98d"
+    }
+  }
+}
