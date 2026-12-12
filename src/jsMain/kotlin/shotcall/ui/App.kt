@@ -50,7 +50,12 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
         } else if (pending != null) {
             try {
                 val score = Json.decodeFromString(PlayerScore.serializer(), pending)
-                showResult(score)
+                if (store.savedEntry(score.id) != null) {
+                    store.pendingScore = null
+                    showTitle()
+                } else {
+                    showResult(score)
+                }
             } catch (_: Throwable) {
                 showTitle()
             }

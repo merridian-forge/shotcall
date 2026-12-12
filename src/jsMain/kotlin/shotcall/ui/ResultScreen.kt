@@ -44,6 +44,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
     private var saved = false
     private lateinit var slots: List<HTMLElement>
     private lateinit var body: HTMLElement
+    private var saveNotice: HTMLElement? = null
 
     override val element: HTMLElement = el("main", "result") {
         add("section", "result-summary") {
@@ -109,6 +110,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
             }
         }
         type("")
+        saveNotice = body.add("p", "hint").also { it.setAttribute("role", "status") }
     }
 
     /** A tap on an on-screen key. Focus is given back so Enter keeps meaning "save". */
@@ -128,9 +130,12 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
     private fun save() {
         if (saved || tag.isEmpty()) return
         val entry = Entry(PlayerTag.final(tag), score.score, score.correct, score.answered, score.bestStreak, app.epochNow(), score.id)
-        app.store.record(entry)
-        app.store.pendingScore = null
-        board(app.store.board.entries.firstOrNull { it == entry })
+        val committed = app.store.record(entry)
+        if (committed == null) {
+            saveNotice?.textContent = "Could not save this score on this device. Try again or skip."
+            return
+        }
+        board(committed)
     }
 
     private fun board(mine: Entry?) {
@@ -207,7 +212,9 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
             else -> 0
         }
         val duelId = first.id.ifEmpty { app.store.generateId() }
-        app.store.recordDuel(DuelRecord(first.score, second.score, winner, app.epochNow(), duelId))
+        if (!app.store.recordDuel(DuelRecord(first.score, second.score, winner, app.epochNow(), duelId))) {
+            element.add("p", "hint", "This duel could not be saved on this device.").setAttribute("role", "status")
+        }
         idle.rest()
     }
 

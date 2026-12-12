@@ -93,59 +93,39 @@ The AI agent made the game exist in two days. IntelliJ IDEA is what made the res
 
 ---
 
-# Junie's Contribution: Tournament Readiness (JetBrains Bonus)
+## What Junie built: offline tournament mode
 
-Built on December 12, 2026, to transform Shotcall into a professional e-sport booth experience.
+Shotcall already ran solo and local duels. A crowded booth also needs a second screen the
+audience can follow, and two scoring windows must not overwrite one another. We asked Junie
+in IntelliJ IDEA to build the spectator view and solve those problems without a server.
 
-## Key Innovations by Junie
+- [SpectatorScreen.kt](src/jsMain/kotlin/shotcall/ui/SpectatorScreen.kt) adds a live leaderboard
+  and recent duels at `?spectator=1`, for another window in the same browser profile and origin.
+- [Store.kt](src/jsMain/kotlin/shotcall/ui/Store.kt) stores one event per run ID instead of rewriting
+  the whole leaderboard. Browser storage events drive the spectator; records rebuild the
+  display on reload. No external service is needed.
+- [Session.kt](src/commonMain/kotlin/shotcall/game/Session.kt) carries the same run ID through
+  completion and result recovery. The scoring window can resume an unsigned solo result,
+  while the spectator receives only recorded results.
 
-### 1. Zero-Config Multi-Window Sync
-- **The Problem**: A booth needs a spectator screen on a second monitor, but the game runs client-side only.
-- **Junie's Solution**: Implemented a real-time synchronization layer using the `storage` event of `localStorage`. Any score or duel result recorded in one window is broadcasted to all other windows (e.g., the spectator view) without any external server or internet connection required.
-- **Code**: See `Store.kt` and the new `subscribeTournament` mechanism.
+### What testing changed
 
-### 2. Spectator Mode & Live Leaderboard
-- **The Problem**: The game was solo/duel focused with no "event" presence.
-- **Junie's Solution**: Created a dedicated `SpectatorScreen` (accessible via `?spectator=1`) featuring:
-    - **Animated Live Leaderboard**: Displays the top players with smooth transitions.
-    - **Recent Duel Results**: A live feed of 1v1 match outcomes.
-    - **Dynamic Backdrop**: Uses the same `MapView` as the title screen to maintain the game's atmosphere.
+Before the change, independent Chrome windows could both show their own new score while a fresh
+observer saw only one; that happened twice in our baseline tests. On Junie's review build, five
+clean Chrome runs observed both scores live and after reopening the spectator. They also checked
+normal pending-result recovery, the player's highlighted row, Skip and attract demo leaving no
+scores, and duel results surviving reload.
 
-### 3. Tournament Reliability & Recovery
-- **Persistence Atomique** : Refonte du `Store` pour utiliser une persistence par événement (une clé unique par ID de partie). Cela élimine les conflits de "read-merge-write" entre onglets; deux fenêtres peuvent écrire simultanément sans risque d'écrasement.
-- **IDs de Session Persistants** : Les identifiants sont générés dès le début de la partie (`PlayScreen.begin`) et survivent au rechargement. Ils sont inclus dans le `pendingScore` pour garantir la récupération même après un crash.
-- **Surbrillance Garantie** : La surbrillance du score sélectionné sur le leaderboard est assurée par l'ID stable partagé entre l'écran de jeu et le store.
-- **Kiosk Logic** : Amélioration de la détection de session abandonnée pour un retour rapide à l'écran de titre en mode booth.
+The independent follow-up review deliberately interrupted pending cleanup after a confirmed write,
+then simulated a browser storage quota error on a different run. Those tests exposed two issues:
+a recovered form could replace an already-saved tag, and a failed write appeared successful.
+The follow-up checks a saved run ID directly, not just the visible ranking, and retains the
+unsigned result with a retry message when a score cannot be saved.
+[StoreTest.kt](src/jsTest/kotlin/shotcall/ui/StoreTest.kt) covers the stored-ID and failed-write behavior.
 
-## Validation & Proofs (Revue 3)
+### Try it
 
-- **Tests Automatisés JVM & Node** : 57 tests validés couvrant la logique de jeu et la persistence.
-    - **IDs stables** : Vérification que chaque score et duel porte un identifiant unique dès sa création.
-    - **Dédoublonnage** : L'ajout multiple du même ID est ignoré (idempotence).
-    - **Classement** : Les égalités sont gérées par ordre chronologique ("premier arrivé, premier servi").
-- **Persistence par Evénement** :
-    - Chaque partie est enregistrée sous sa propre clé `shotcall.entry.<ID>` dans `localStorage`.
-    - Reconstruction déterministe du leaderboard au démarrage par scan des clés.
-    - Compatibilité descendante avec les anciens formats de stockage (`board.v1` et `tournament.v1`).
-- **Isolation & Synchronisation** :
-    - Utilisation de `window.name` pour isoler les scores en attente par onglet.
-    - Synchronisation instantanée entre fenêtres via l'événement `storage` sur les clés individuelles.
-- **Build de Production** :
-    - Succès du build `jsBrowserProductionWebpack` (bundle final de 327 KiB).
-    - Aucune erreur sémantique bloquante détectée par le compilateur Kotlin 2.1.0.
-
-## Demo Scenario (60-90s)
-
-**Title: Professional Tournament Experience with Shotcall**
-
-1. **Setup (0-15s)**: Show two browser windows side-by-side. Window A is the Player station (`?booth=1`). Window B is the Spectator screen (`?spectator=1`).
-2. **Real-time Sync (15-45s)**: Finish a solo run on Window A. Enter the tag "JUN". Watch Window B update its Leaderboard *instantly* with an animation.
-3. **Duel Showcase (45-75s)**: Run a Duel on Window A. Complete it. Point out how the Duel Result appears in the "Recent Duels" feed on Window B.
-4. **IntelliJ Deep Dive (75-90s)**: Open IntelliJ IDEA. Show `Store.kt`. Highlight the `window.addEventListener("storage", ...)` block and explain how Junie solved the "no-server" constraint.
-
-**Record these steps:**
-1. Open `index.html?booth=1` and `index.html?spectator=1`.
-2. Play/Skip to ResultScreen.
-3. Save score.
-4. Show Spectator screen updating.
-5. Show `Store.kt` in IntelliJ.
+Serve the build at one local address. Open `?booth=1` for play and `?spectator=1` in a
+second window of the same browser profile. Complete a solo run, save a tag, and watch the
+spectator change without refreshing. Complete a duel to show the recent-duels feed. This is a
+same-browser, same-origin mode, not a networked tournament.

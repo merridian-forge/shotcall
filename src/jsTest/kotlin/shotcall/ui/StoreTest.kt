@@ -2,10 +2,8 @@ package shotcall.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertNull
 import shotcall.game.Entry
-import shotcall.game.Leaderboard
-import shotcall.game.DuelRecord
 
 class StoreTest {
     @Test
@@ -13,7 +11,8 @@ class StoreTest {
         // We can't easily test cross-process with Node, but we can test that
         // the Store correctly handles individual entry keys.
 
-        val store = Store()
+        val writes = mutableMapOf<String, String>()
+        val store = Store(writes::get) { key, value -> writes[key] = value }
         val entry1 = Entry("P1", 100, 10, 10, 10, 1000L, "id-1")
         val entry2 = Entry("P2", 200, 20, 20, 20, 2000L, "id-2")
 
@@ -36,5 +35,27 @@ class StoreTest {
 
         assertEquals(score, store.pendingScore)
         // If we reload a new store instance (in a real browser it would read from localStorage)
+    }
+    @Test
+    fun firstDurableEntryWinsEvenWhenOutsideVisibleBoard() {
+        val writes = mutableMapOf<String, String>()
+        val store = Store(writes::get) { key, value -> writes[key] = value }
+        val original = Entry("OLD", 1, 1, 1, 1, 1L, "original")
+        assertEquals(original, store.record(original))
+        repeat(201) { i -> store.record(Entry("NEW", 100, 1, 1, 1, 1L, "rank-$i")) }
+        assertNull(store.board.entries.firstOrNull { it.id == original.id })
+        assertEquals(original, store.savedEntry(original.id))
+        assertEquals(original, store.record(original.copy(name = "ALT")))
+        assertEquals(original, store.savedEntry(original.id))
+    }
+
+    @Test
+    fun failedDurableWriteDoesNotPublishAGhostScore() {
+        val store = Store({ null }) { _, _ -> error("Storage unavailable") }
+        val score = Entry("NEW", 100, 1, 1, 1, 1L, "unsaved")
+        assertNull(store.record(score))
+        assertNull(store.savedEntry(score.id))
+        assertEquals(emptyList(), store.board.entries)
+        assertEquals(emptyList(), store.tournament.board)
     }
 }
