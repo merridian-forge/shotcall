@@ -1,4 +1,6 @@
-# How The first Shotcall build used Claude Code for implementation and IntelliJ IDEA
+# Shotcall: a verified JetBrains workflow
+
+The first Shotcall build used Claude Code for implementation and IntelliJ IDEA
 for code review. Junie later implemented the offline tournament feature; an
 independent follow-up then fixed two storage edge cases. The evidence below
 separates those contributions.
