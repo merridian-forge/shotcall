@@ -37,7 +37,7 @@ It runs from any static host and needs no network once loaded.
 
 ### In IntelliJ IDEA
 
-The project is developed in IntelliJ IDEA (Community 2025.2). Open the folder, let the Gradle import
+The project is tested and inspected in IntelliJ IDEA (Community 2025.2); see [AI_SHOWCASE.md](AI_SHOWCASE.md) for the full workflow. Open the folder, let the Gradle import
 finish with a 21 JDK as Gradle JVM, and run `jvmTest` from the Gradle tool window.
 
 The inspection profile the code is held to is checked in as `.idea/inspectionProfiles/Strict.xml`:
