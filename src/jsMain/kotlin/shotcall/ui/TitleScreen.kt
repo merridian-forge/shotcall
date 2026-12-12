@@ -23,11 +23,11 @@ class TitleScreen(private val app: App) : Screen {
         add("section", "title-intro") {
             add("p", "eyebrow", if (app.boothMode) "Booth mode · Game sense, on the clock" else "Game sense, on the clock")
             add("h1", "wordmark", "Shotcall")
-            add("p", "lede", "A round is falling apart and five players are waiting for one voice. Read the map, make the call.")
+            add("p", "lede", "Read the map and decide what your team should do next. The relay is the objective your team arms or disarms.")
             add("ol", "steps") {
-                step("${app.rules.sessionMs / 1000} s", "One run. Situations keep coming until the clock stops.")
-                step("${app.rules.decisionMs / 1000} s", "For each call. Three options, one of them wins the round.")
-                step("×${app.rules.maxMultiplier}", "Right calls in a row multiply the score. One wrong call resets it.")
+                step("${app.rules.sessionMs / 1000} s", "Play through a series of changing situations in one run.")
+                step("${app.rules.decisionMs / 1000} s", "Choose the best of three calls. Tap a choice or use its number key.")
+                step("×${app.rules.maxMultiplier}", "Get calls right in a row to score more. A wrong call resets your streak.")
             }
             add("div", "title-actions") {
                 button("primary", onPress = { app.play(1) }) {

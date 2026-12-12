@@ -33,7 +33,7 @@ Open the game with `?booth=1` on the end of its URL. The front page shows **Boot
 In solo or duel, a run with no accepted answer for 12 seconds returns to the front page without saving a score.
 Either duel player's accepted answer keeps the run active. The attract demo, normal buzzer and ordinary play are unchanged.
 
-See the [20-turn booth endurance report and reproduction steps](docs/booth-endurance.md).
+See the [20-turn booth endurance report](docs/booth-endurance.md) and the [first-visitor viewport checks](docs/first-visitor-viewport.md).
 
 ## Build and run
 
