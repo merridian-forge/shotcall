@@ -14,8 +14,8 @@ or a picture in this repository.
 | Gradle 9.9.4, Kotlin Multiplatform 2.5.0 | One engine compiled for the JVM (tests) and for the browser (the game) |
 | GitHub Actions | Tests on every push, and the playable build published to GitHub Pages |
 
-No JetBrains AI product (Junie, AI Assistant, JetBrains Air) was used for this entry. The story
-below is about the IDE.
+No JetBrains AI product (Junie, AI Assistant, JetBrains Air) was used for the original entry. The story
+below is about the IDE. The **Tournament Mode** added today, however, was built entirely by **Junie**.
 
 ## The loop
 
@@ -90,3 +90,42 @@ reliable parts of the IDE on this multiplatform project.
 - A profile anyone can rerun before a pull request, from the IDE or from a terminal.
 
 The AI agent made the game exist in two days. IntelliJ IDEA is what made the result reviewable.
+
+---
+
+## What Junie built: offline tournament mode
+
+Shotcall already ran solo and local duels. A crowded booth also needs a second screen the
+audience can follow, and two scoring windows must not overwrite one another. We asked Junie
+in IntelliJ IDEA to build the spectator view and solve those problems without a server.
+
+- [SpectatorScreen.kt](src/jsMain/kotlin/shotcall/ui/SpectatorScreen.kt) adds a live leaderboard
+  and recent duels at `?spectator=1`, for another window in the same browser profile and origin.
+- [Store.kt](src/jsMain/kotlin/shotcall/ui/Store.kt) stores one event per run ID instead of rewriting
+  the whole leaderboard. Browser storage events drive the spectator; records rebuild the
+  display on reload. No external service is needed.
+- [Session.kt](src/commonMain/kotlin/shotcall/game/Session.kt) carries the same run ID through
+  completion and result recovery. The scoring window can resume an unsigned solo result,
+  while the spectator receives only recorded results.
+
+### What testing changed
+
+Before the change, independent Chrome windows could both show their own new score while a fresh
+observer saw only one; that happened twice in our baseline tests. On Junie's review build, five
+clean Chrome runs observed both scores live and after reopening the spectator. They also checked
+normal pending-result recovery, the player's highlighted row, Skip and attract demo leaving no
+scores, and duel results surviving reload.
+
+The independent follow-up review deliberately interrupted pending cleanup after a confirmed write,
+then simulated a browser storage quota error on a different run. Those tests exposed two issues:
+a recovered form could replace an already-saved tag, and a failed write appeared successful.
+The follow-up checks a saved run ID directly, not just the visible ranking, and retains the
+unsigned result with a retry message when a score cannot be saved.
+[StoreTest.kt](src/jsTest/kotlin/shotcall/ui/StoreTest.kt) covers the stored-ID and failed-write behavior.
+
+### Try it
+
+Serve the build at one local address. Open `?booth=1` for play and `?spectator=1` in a
+second window of the same browser profile. Complete a solo run, save a tag, and watch the
+spectator change without refreshing. Complete a duel to show the recent-duels feed. This is a
+same-browser, same-origin mode, not a networked tournament.

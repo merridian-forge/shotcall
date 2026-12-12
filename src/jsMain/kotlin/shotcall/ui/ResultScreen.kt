@@ -6,6 +6,8 @@ import org.w3c.dom.events.KeyboardEvent
 import shotcall.game.Entry
 import shotcall.game.PlayerScore
 import shotcall.game.PlayerTag
+import shotcall.game.DuelRecord
+import shotcall.game.RoundReview
 
 /** Returns to the title when nobody touches the machine for a while, so a booth never stays on a stale screen. */
 private class IdleExit(private val app: App) {
@@ -36,13 +38,14 @@ private fun HTMLElement.stat(figure: String, label: String) {
 private fun PlayerScore.rightCalls(): String = "$correct of $answered"
 
 /** End of a solo run: the score, where it ranks today, and a three-character tag for the board. */
-class ResultScreen(private val app: App, private val score: PlayerScore) : Screen {
+class ResultScreen(private val app: App, private val score: PlayerScore, rounds: List<RoundReview>?) : Screen {
     private val idle = IdleExit(app)
     private val today = app.today().let { (from, until) -> app.store.board.between(from, until) }
     private var tag = ""
     private var saved = false
     private lateinit var slots: List<HTMLElement>
     private lateinit var body: HTMLElement
+    private var saveNotice: HTMLElement? = null
 
     override val element: HTMLElement = el("main", "result") {
         add("section", "result-summary") {
@@ -55,6 +58,11 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
             }
         }
         body = add("section", "result-body")
+        if (rounds == null) {
+            add("p", "hint", "This score was recovered after reload. Call-by-call review is unavailable.")
+        } else {
+            roundReview(rounds)
+        }
     }
 
     init {
@@ -65,7 +73,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
     override fun onKey(event: KeyboardEvent): Boolean {
         val enter = event.code == "Enter" || event.code == "NumpadEnter"
         // A focused button handles Enter by itself; acting here as well would do the thing twice.
-        if (enter && window.document.activeElement?.tagName == "BUTTON") return false
+        if (enter && window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY")) return false
         when {
             saved && enter -> app.play(1)
             saved && event.code == "Escape" -> app.showTitle()
@@ -108,6 +116,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
             }
         }
         type("")
+        saveNotice = body.add("p", "hint").also { it.setAttribute("role", "status") }
     }
 
     /** A tap on an on-screen key. Focus is given back so Enter keeps meaning "save". */
@@ -126,13 +135,18 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
 
     private fun save() {
         if (saved || tag.isEmpty()) return
-        val entry = Entry(PlayerTag.final(tag), score.score, score.correct, score.answered, score.bestStreak, app.epochNow())
-        app.store.record(entry)
-        board(app.store.board.entries.firstOrNull { it == entry })
+        val entry = Entry(PlayerTag.final(tag), score.score, score.correct, score.answered, score.bestStreak, app.epochNow(), score.id)
+        val committed = app.store.record(entry)
+        if (committed == null) {
+            saveNotice?.textContent = "Could not save this score on this device. Try again or skip."
+            return
+        }
+        board(committed)
     }
 
     private fun board(mine: Entry?) {
         saved = true
+        app.store.pendingScore = null
         val board = app.today().let { (from, until) -> app.store.board.between(from, until) }
         body.clear()
         body.add("h2", text = "Today's board")
@@ -155,7 +169,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
 }
 
 /** End of a duel: who won, and the two runs side by side. */
-class DuelResultScreen(private val app: App, private val scores: List<PlayerScore>) : Screen {
+class DuelResultScreen(private val app: App, private val scores: List<PlayerScore>, rounds: List<RoundReview>) : Screen {
     private val idle = IdleExit(app)
 
     override val element: HTMLElement = el("main", "result duel-result") {
@@ -184,6 +198,7 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
                 }
             }
         }
+        roundReview(rounds)
         add("div", "result-actions") {
             button("primary", onPress = { app.play(2) }) {
                 add("span", text = "Rematch")
@@ -197,11 +212,21 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
     }
 
     init {
+        val (first, second) = scores
+        val winner = when {
+            first.score > second.score -> 1
+            second.score > first.score -> 2
+            else -> 0
+        }
+        val duelId = first.id.ifEmpty { app.store.generateId() }
+        if (!app.store.recordDuel(DuelRecord(first.score, second.score, winner, app.epochNow(), duelId))) {
+            element.add("p", "hint", "This duel could not be saved on this device.").setAttribute("role", "status")
+        }
         idle.rest()
     }
 
     override fun onKey(event: KeyboardEvent): Boolean = when (event.code) {
-        "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName == "BUTTON") false else true.also { app.play(2) }
+        "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY")) false else true.also { app.play(2) }
         "Escape" -> true.also { app.showTitle() }
         else -> false
     }

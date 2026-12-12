@@ -3,13 +3,16 @@ package shotcall.ui
 import kotlin.math.ceil
 import kotlin.random.Random
 import kotlinx.browser.window
+import kotlinx.serialization.json.Json
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.KeyboardEvent
+import shotcall.game.BoothIdle
 import shotcall.game.Deck
 import shotcall.game.Outcome
 import shotcall.game.Phase
+import shotcall.game.PlayerScore
 import shotcall.game.Session
 import shotcall.model.Economy
 import shotcall.model.RelayState
@@ -24,8 +27,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private val countdownMs = if (demo) 0L else COUNTDOWN_MS
 
     private var session: Session? = null
+    private var boothIdle: BoothIdle? = null
     private var shown: Phase? = null
     private var scenario: Scenario? = null
+    private var disposed = false
     private var frameRequest: Int? = null
     private var exitTimer: Int? = null
     private var lastTick = -1
@@ -123,6 +128,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     override fun dispose() {
         if (!demo) app.sound.stopMusic()
+        disposed = true
         frameRequest?.let(window::cancelAnimationFrame)
         exitTimer?.let(window::clearTimeout)
         frameRequest = null
@@ -144,7 +150,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private fun press(player: Int, slot: Int) {
         val current = session ?: return
-        if (current.call(player, slot, app.now())) sync(current)
+        val now = app.now()
+        if (leaveAbandonedRun(current, now)) return
+        if (current.call(player, slot, now)) boothIdle?.acceptedCall(now)
+        sync(current)
     }
 
     private fun frame(time: Double) {
@@ -154,14 +163,22 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             val left = countdownMs - (now - createdAt)
             if (left <= 0) begin(now) else countdown(left)
         } else if (!current.finished) {
+            if (leaveAbandonedRun(current, now)) return
             if (demo) bot(current, now)
             current.advance(now)
             sync(current)
+            if (disposed) return
             timers(current, now)
         }
         frameTime = time
         mapView.draw(scenario, time, playedFrom?.let { time - it })
         frameRequest = window.requestAnimationFrame(::frame)
+    }
+
+    private fun leaveAbandonedRun(current: Session, now: Long): Boolean {
+        if (current.finished || boothIdle?.shouldLeave(now, current.endsAt) != true) return false
+        app.showTitle()
+        return true
     }
 
     private fun countdown(leftMs: Long) {
@@ -176,7 +193,9 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private fun begin(now: Long) {
         overlay.toggle("is-on", false)
-        session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now).also(::sync)
+        if (app.boothMode && !demo) boothIdle = BoothIdle(now)
+        val ids = List(players) { app.store.generateId() }
+        session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now, ids).also(::sync)
         if (!demo) {
             app.sound.start()
             app.sound.startMusic()
@@ -250,7 +269,16 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         overlayFigure.textContent = "Time"
         overlayText.textContent = ""
         val scores = current.scores
-        exitTimer = window.setTimeout({ if (players == 2) app.showDuelResult(scores) else app.showResult(scores[0]) }, FINISH_PAUSE_MS)
+
+        // Save pending score for recovery if it's a solo run
+        if (players == 1) {
+            app.store.pendingScore = Json.encodeToString(PlayerScore.serializer(), scores[0])
+        }
+
+        val review = current.review
+        exitTimer = window.setTimeout({
+            if (players == 2) app.showDuelResult(scores, review) else app.showResult(scores[0], review)
+        }, FINISH_PAUSE_MS)
     }
 
     private fun timers(current: Session, now: Long) {

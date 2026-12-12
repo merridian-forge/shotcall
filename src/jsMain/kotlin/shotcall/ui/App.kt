@@ -2,10 +2,12 @@ package shotcall.ui
 
 import kotlinx.browser.document
 import kotlinx.browser.window
+import kotlinx.serialization.json.Json
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.KeyboardEvent
 import shotcall.game.PlayerScore
+import shotcall.game.RoundReview
 import shotcall.game.Rules
 import shotcall.model.GameMap
 import shotcall.model.Scenario
@@ -26,6 +28,8 @@ interface Screen {
 
 /** Owns the page: shows one screen at a time and routes keyboard and pointer input to it. */
 class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<Scenario>) {
+    val boothMode: Boolean = window.location.search.removePrefix("?").split("&").any { it == "booth=1" }
+    val spectatorMode: Boolean = window.location.search.removePrefix("?").split("&").any { it == "spectator=1" }
     val rules = Rules()
     val store = Store()
     val sound = Sound { store.muted }
@@ -40,16 +44,36 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
             screen?.onActivity()
         })
         document.addEventListener("visibilitychange", { _: Event -> if (document.asDynamic().hidden == true) screen?.onHidden() })
-        showTitle()
+
+        val pending = store.pendingScore
+        if (spectatorMode) {
+            showSpectator()
+        } else if (pending != null) {
+            try {
+                val score = Json.decodeFromString(PlayerScore.serializer(), pending)
+                if (store.savedEntry(score.id) != null) {
+                    store.pendingScore = null
+                    showTitle()
+                } else {
+                    showResult(score, null)
+                }
+            } catch (_: Throwable) {
+                showTitle()
+            }
+        } else {
+            showTitle()
+        }
     }
 
     fun showTitle(): Unit = show(TitleScreen(this))
 
+    fun showSpectator(): Unit = show(SpectatorScreen(this))
+
     fun play(players: Int, demo: Boolean = false): Unit = show(PlayScreen(this, players, demo))
 
-    fun showResult(score: PlayerScore): Unit = show(ResultScreen(this, score))
+    fun showResult(score: PlayerScore, rounds: List<RoundReview>?): Unit = show(ResultScreen(this, score, rounds))
 
-    fun showDuelResult(scores: List<PlayerScore>): Unit = show(DuelResultScreen(this, scores))
+    fun showDuelResult(scores: List<PlayerScore>, rounds: List<RoundReview>): Unit = show(DuelResultScreen(this, scores, rounds))
 
     fun toggleMute() {
         store.muted = !store.muted

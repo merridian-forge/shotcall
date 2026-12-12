@@ -1,12 +1,16 @@
 package shotcall.game
 
+import kotlinx.serialization.Serializable
+
 /** Running totals of one player. */
+@Serializable
 data class PlayerScore(
     val score: Int = 0,
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val correct: Int = 0,
     val answered: Int = 0,
+    val id: String = "",
 )
 
 /** A call made by a player: the slot picked on screen and when, in session time. */
@@ -14,6 +18,11 @@ data class Call(val slot: Int, val atMs: Long)
 
 /** What one player got out of a situation. [call] is null when the player let the clock run out. */
 data class Outcome(val call: Call?, val correct: Boolean, val points: Int, val speedBonus: Boolean)
+
+/** One scored situation, in presentation order. Null outcomes were cut short by the session clock. */
+data class RoundReview(
+    val number: Int, val presentation: Presentation, val startedAt: Long, val players: List<Outcome?>,
+)
 
 sealed interface Phase {
     /** A situation is on screen and the decision clock runs until [deadline]. */
@@ -31,7 +40,7 @@ sealed interface Phase {
  * The session owns no clock. The caller passes the current time to [call] and [advance], which makes a run
  * repeatable: the same deck, the same calls at the same times always give the same scores.
  */
-class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, val startedAt: Long) {
+class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, val startedAt: Long, ids: List<String> = emptyList()) {
     init {
         require(playerCount in 1..2) { "a session is for one or two players" }
     }
@@ -41,8 +50,13 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
     var phase: Phase = deciding(0, startedAt)
         private set
 
-    private val totals = MutableList(playerCount) { PlayerScore() }
+    private val totals = MutableList(playerCount) { index ->
+        PlayerScore(id = ids.getOrElse(index) { "" })
+    }
     val scores: List<PlayerScore> get() = totals.toList()
+
+    private val rounds = mutableListOf<RoundReview>()
+    val review: List<RoundReview> get() = rounds.toList()
 
     val finished: Boolean get() = phase is Phase.Finished
 
@@ -54,10 +68,12 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
      */
     fun call(player: Int, slot: Int, now: Long): Boolean {
         require(player in 0 until playerCount) { "unknown player $player" }
+        val displayed = phase
         advance(now)
         val current = phase as? Phase.Deciding ?: return false
+        if (current !== displayed || now < current.startedAt) return false
         if (slot !in current.presentation.calls.indices || player in current.calls) return false
-        val at = now.coerceAtLeast(current.startedAt)
+        val at = now
         val updated = current.copy(calls = current.calls + (player to Call(slot, at)))
         phase = updated
         if (updated.calls.size == playerCount) resolve(updated, at, missingIsWrong = true)
@@ -117,6 +133,8 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
                 }
             }
         }
-        phase = Phase.Reveal(current.number, current.presentation, outcomes, at + rules.revealMs(outcomes.all { it.correct }))
+        val scored = outcomes.map { it.takeIf { outcome -> outcome.call != null || missingIsWrong } }
+        if (scored.any { it != null }) rounds += RoundReview(current.number, current.presentation, current.startedAt, scored)
+        phase = Phase.Reveal(current.number, current.presentation, outcomes, minOf(endsAt, at + rules.revealMs(outcomes.all { it.correct })))
     }
 }

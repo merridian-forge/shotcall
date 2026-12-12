@@ -321,7 +321,22 @@ kbd {
   padding: 0.45em 0.6em;
   border-radius: var(--radius);
   font-variant-numeric: tabular-nums;
+  animation: boardFadeIn 0.3s ease-out both;
 }
+
+@keyframes boardFadeIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.board-list li:nth-child(1) { animation-delay: 0.05s; }
+.board-list li:nth-child(2) { animation-delay: 0.1s; }
+.board-list li:nth-child(3) { animation-delay: 0.15s; }
+.board-list li:nth-child(4) { animation-delay: 0.2s; }
+.board-list li:nth-child(5) { animation-delay: 0.25s; }
+.board-list li:nth-child(6) { animation-delay: 0.3s; }
+.board-list li:nth-child(7) { animation-delay: 0.35s; }
+.board-list li:nth-child(8) { animation-delay: 0.4s; }
 
 .board-list li:nth-child(odd) {
   background: rgba(143, 160, 179, 0.06);
@@ -1296,3 +1311,108 @@ body {
     opacity: 0.32;
   }
 }
+
+/* Spectator Mode */
+.spectator {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 2em;
+    color: var(--fg);
+    overflow: hidden;
+}
+
+.spectator-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4em;
+    height: 100%;
+    z-index: 1;
+}
+
+.spectator h2 {
+    font-size: 3em;
+    text-transform: uppercase;
+    margin-bottom: 0.5em;
+    border-bottom: 4px solid var(--primary);
+    padding-bottom: 0.2em;
+    letter-spacing: 0.05em;
+}
+
+.spectator .board-body {
+    background: rgba(0, 0, 0, 0.4);
+    padding: 1em;
+    border-radius: 8px;
+    backdrop-filter: blur(10px);
+}
+
+.duels-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
+}
+
+.duel-card {
+    background: rgba(30, 30, 35, 0.8);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5em;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: transform 0.3s ease, border-color 0.3s ease;
+    animation: slideIn 0.5s ease-out;
+}
+
+@keyframes slideIn {
+    from { transform: translateX(50px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+.duel-scores {
+    display: flex;
+    align-items: center;
+    gap: 2em;
+    font-size: 2.5em;
+    font-weight: 700;
+}
+
+.vs {
+    font-size: 0.5em;
+    opacity: 0.5;
+}
+
+.p1-score.is-winner, .p2-score.is-winner {
+    color: var(--primary);
+    text-shadow: 0 0 20px var(--primary);
+}
+
+.duel-winner {
+    margin-top: 0.5em;
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--fg-dim);
+}
+
+.duel-card:first-child {
+    border-color: var(--primary);
+    transform: scale(1.05);
+    background: rgba(40, 40, 45, 0.9);
+}
+
+.round-review {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  padding: var(--gap);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.round-review summary { cursor: pointer; font-weight: 600; }
+.review-content { display: grid; gap: .55em; margin: 1em 0; max-width: 68ch; }
+.review-pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65em; }
+.review-right, .review-answer { color: var(--us); }
+.review-wrong { color: var(--them); }
+.round-review button:disabled { opacity: .45; }

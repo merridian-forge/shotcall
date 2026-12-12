@@ -22,6 +22,17 @@ Play it in the browser: <https://merridian-forge.github.io/shotcall/> (also on i
 `M` turns the sound on and off, `F` toggles full screen. The rules, the scoring and the reasons behind them
 are in [docs/design.md](docs/design.md).
 
+After the buzzer, open **Review your calls** to compare each decision with the best call and see why.
+In duels both choices and response times appear together in the same round history.
+The debrief is available on the live result. An unsigned solo score can be recovered after reload,
+but its round-by-round debrief is not stored.
+
+### At an event booth
+
+Open the game with `?booth=1` on the end of its URL. The front page shows **Booth mode**.
+In solo or duel, a run with no accepted answer for 12 seconds returns to the front page without saving a score.
+Either duel player's accepted answer keeps the run active. The attract demo, normal buzzer and ordinary play are unchanged.
+
 ## Build and run
 
 You need a JDK 21. Everything else is fetched by the Gradle wrapper.

@@ -14,6 +14,8 @@ data class Entry(
     val bestStreak: Int,
     /** When the run ended, in milliseconds since the epoch. */
     val at: Long,
+    /** Stable identifier to avoid duplicates during sync/merges. */
+    val id: String = ""
 )
 
 /** Player tags are three characters, arcade style: quick to type in a queue and easy to keep clean. */
@@ -54,7 +56,14 @@ class Leaderboard private constructor(val entries: List<Entry>) {
 
         val EMPTY: Leaderboard = Leaderboard(emptyList())
 
-        fun of(entries: List<Entry>): Leaderboard = Leaderboard(entries.map(::sane).sortedWith(order).take(CAPACITY))
+        fun of(entries: List<Entry>): Leaderboard {
+            val distinctEntries = entries.map(::sane)
+                .associateBy { if (it.id.isNotEmpty()) it.id else "${it.name}-${it.at}-${it.score}" }
+                .values
+                .sortedWith(order)
+                .take(CAPACITY)
+            return Leaderboard(distinctEntries)
+        }
 
         /** Reads a stored board. Anything unreadable gives an empty board rather than a broken game. */
         fun decode(text: String?): Leaderboard {

@@ -1,18 +1,55 @@
 package shotcall.ui
 
 import kotlinx.browser.window
+import org.w3c.dom.events.Event
+import org.w3c.dom.StorageEvent
 import shotcall.game.Entry
 import shotcall.game.Leaderboard
+import shotcall.game.TournamentState
+import shotcall.game.DuelRecord
+import kotlinx.serialization.json.Json
+import kotlin.random.Random
 
 /**
- * Keeps the leaderboard and the sound preference on this machine.
+ * Keeps the leaderboard, tournament state and the sound preference on this machine.
  * Some embeds forbid storage; the game then keeps everything in memory for the visit.
  */
-class Store {
+class Store(
+    private val durableRead: (String) -> String? = { window.localStorage.getItem(it) },
+    private val durableWrite: (String, String) -> Unit = { key, value -> window.localStorage.setItem(key, value) },
+) {
     private val memory = mutableMapOf<String, String>()
+    private var onUpdate: ((Leaderboard) -> Unit)? = null
+    private var onTournamentUpdate: ((TournamentState) -> Unit)? = null
 
-    var board: Leaderboard = Leaderboard.decode(read(BOARD))
+    // Isolate this window's pending scores from other tabs.
+    // window.name persists across reloads in the same tab.
+    private val windowId: String = try {
+        if (window.name.startsWith("shotcall_")) {
+            window.name
+        } else {
+            val newId = "shotcall_" + Random.nextInt(1_000_000)
+            window.name = newId
+            newId
+        }
+    } catch (_: Throwable) {
+        "memory"
+    }
+
+    private val pendingKey = "$PENDING_SCORE.$windowId"
+    private val json = Json { ignoreUnknownKeys = true }
+
+    var board: Leaderboard = Leaderboard.EMPTY
         private set
+
+    var tournament: TournamentState = TournamentState()
+        private set
+
+    var pendingScore: String? = read(pendingKey)
+        set(value) {
+            field = value
+            if (value == null) removeFromStorage(pendingKey) else write(pendingKey, value)
+        }
 
     var muted: Boolean = read(MUTED) == "1"
         set(value) {
@@ -20,11 +57,156 @@ class Store {
             write(MUTED, if (value) "1" else "0")
         }
 
-    fun record(entry: Entry) {
-        // Another tab may have saved scores since this one loaded: merge with what is stored now.
-        board = Leaderboard.of((Leaderboard.decode(read(BOARD)).entries + board.entries + entry).distinct())
-        write(BOARD, board.encode())
+    init {
+        loadAll()
+        try {
+            window.addEventListener("storage", { event: Event ->
+                val storageEvent = event as StorageEvent
+                val key = storageEvent.key ?: return@addEventListener
+                when {
+                    key == BOARD -> reload()
+                    key == TOURNAMENT -> reloadTournament()
+                    key.startsWith(ENTRY_PREFIX) -> {
+                        val text = storageEvent.newValue
+                        if (text != null) {
+                            try {
+                                val entry = json.decodeFromString(Entry.serializer(), text)
+                                board = board.add(entry)
+                                tournament = tournament.withEntry(entry)
+                                onUpdate?.invoke(board)
+                                onTournamentUpdate?.invoke(tournament)
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                    key.startsWith(DUEL_PREFIX) -> {
+                        val text = storageEvent.newValue
+                        if (text != null) {
+                            try {
+                                val duel = json.decodeFromString(DuelRecord.serializer(), text)
+                                tournament = tournament.withDuel(duel)
+                                onTournamentUpdate?.invoke(tournament)
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                }
+            })
+        } catch (_: Throwable) {}
     }
+
+    private fun loadAll() {
+        // 1. Start with legacy data
+        var entries = Leaderboard.decode(read(BOARD)).entries
+        var tournamentState = TournamentState.decode(read(TOURNAMENT))
+
+        // 2. Scan localStorage for individual entries
+        try {
+            val storage = window.localStorage
+            for (i in 0 until storage.length) {
+                val key = storage.key(i) ?: continue
+                when {
+                    key.startsWith(ENTRY_PREFIX) -> {
+                        val text = storage.getItem(key)
+                        if (text != null) {
+                            try {
+                                val entry = json.decodeFromString(Entry.serializer(), text)
+                                entries = entries + entry
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                    key.startsWith(DUEL_PREFIX) -> {
+                        val text = storage.getItem(key)
+                        if (text != null) {
+                            try {
+                                val duel = json.decodeFromString(DuelRecord.serializer(), text)
+                                tournamentState = tournamentState.withDuel(duel)
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            // Storage might be unavailable
+        }
+
+        board = Leaderboard.of(entries)
+        tournament = tournamentState.copy(board = board.entries.take(TournamentState.CAPACITY))
+    }
+
+    fun subscribe(callback: (Leaderboard) -> Unit) {
+        onUpdate = callback
+    }
+
+    fun subscribeTournament(callback: (TournamentState) -> Unit) {
+        onTournamentUpdate = callback
+    }
+
+    private fun reload() {
+        val next = Leaderboard.of(board.entries + Leaderboard.decode(read(BOARD)).entries)
+        if (next.entries != board.entries) {
+            board = next
+            tournament = tournament.copy(board = board.entries.take(TournamentState.CAPACITY))
+            onUpdate?.invoke(board)
+            onTournamentUpdate?.invoke(tournament)
+        }
+    }
+
+    private fun reloadTournament() {
+        val next = tournament.merge(TournamentState.decode(read(TOURNAMENT)))
+            .copy(board = board.entries.take(TournamentState.CAPACITY))
+        if (next != tournament) {
+            tournament = next
+            onTournamentUpdate?.invoke(tournament)
+        }
+    }
+
+    /** Looks up the event itself, even when it no longer fits in the displayed ranking. */
+    fun savedEntry(id: String): Entry? {
+        if (id.isEmpty()) return null
+        return try {
+            durableRead(ENTRY_PREFIX + id)?.let { json.decodeFromString(Entry.serializer(), it) }
+                ?.takeIf { it.id == id }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Returns the first saved entry for this run, or null if nothing was saved durably. */
+    fun record(entry: Entry): Entry? {
+        val candidate = if (entry.id.isEmpty()) entry.copy(id = generateId()) else entry
+        val committed = savedEntry(candidate.id) ?: candidate.also {
+            if (!tryDurableWrite(ENTRY_PREFIX + it.id, json.encodeToString(Entry.serializer(), it))) return null
+        }
+        board = board.add(committed)
+        tournament = tournament.withEntry(committed)
+        onUpdate?.invoke(board)
+        onTournamentUpdate?.invoke(tournament)
+        return committed
+    }
+
+    fun recordDuel(record: DuelRecord): Boolean {
+        val candidate = if (record.id.isEmpty()) record.copy(id = generateId()) else record
+        val key = DUEL_PREFIX + candidate.id
+        val committed = try {
+            durableRead(key)?.let { json.decodeFromString(DuelRecord.serializer(), it) }
+        } catch (_: Throwable) {
+            return false
+        } ?: candidate.also {
+            if (!tryDurableWrite(key, json.encodeToString(DuelRecord.serializer(), it))) return false
+        }
+        tournament = tournament.withDuel(committed)
+        onTournamentUpdate?.invoke(tournament)
+        return true
+    }
+
+    private fun tryDurableWrite(key: String, value: String): Boolean = try {
+        durableWrite(key, value)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun generateId(): String =
+        Random.nextLong().toString(36) + Random.nextLong().toString(36)
 
     private fun read(key: String): String? =
         try {
@@ -42,8 +224,20 @@ class Store {
         }
     }
 
+    private fun removeFromStorage(key: String) {
+        memory.remove(key)
+        try {
+            window.localStorage.removeItem(key)
+        } catch (_: Throwable) {
+        }
+    }
+
     private companion object {
         const val BOARD = "shotcall.board.v1"
+        const val TOURNAMENT = "shotcall.tournament.v1"
+        const val ENTRY_PREFIX = "shotcall.entry."
+        const val DUEL_PREFIX = "shotcall.duel."
         const val MUTED = "shotcall.muted"
+        const val PENDING_SCORE = "shotcall.pending"
     }
 }
