@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Normal-speed, loopback-only browser checks for the exact published booth ZIP."""
+"""Normal-speed, loopback-only browser checks for the measured booth payload."""
 
 import argparse
 from collections import Counter
@@ -8,25 +8,59 @@ from pathlib import Path
 from subprocess import PIPE, Popen
 from tempfile import TemporaryDirectory
 from time import monotonic
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 from playwright.sync_api import expect, sync_playwright
 import json
 
 repo = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("kit", type=Path, help="exact tested shotcall-debrief-booth.zip")
+parser.add_argument("kit", type=Path, help="measured ZIP or repack with the same files and bytes")
 parser.add_argument("--chrome", help="path to Chrome executable; otherwise use Playwright Chromium")
-parser.add_argument("--report", type=Path, required=True, help="new local JSON result")
+parser.add_argument("--report", type=Path, help="new local JSON result (required unless --verify-only)")
 parser.add_argument("--smoke", action="store_true", help="run one abandoned turn rather than the full soak")
+parser.add_argument("--verify-only", action="store_true", help="check the archive without launching Chrome")
 args = parser.parse_args()
-assert args.kit.is_file(), "Specify the packaged booth ZIP"
-assert not args.report.exists(), "Use a new report path"
+if not args.kit.is_file():
+    parser.error("Specify the packaged booth ZIP")
+if not args.verify_only and (args.report is None or args.report.exists()):
+    parser.error("Specify a new --report file")
 
 kit = args.kit
 url = "http://127.0.0.1:8765/"
-sha = "938e3dd8dbdb1107830d378e6d7ce328db7b4ba00b9e572f7509b7d93fef4efb"
-js = "9ace31d323de2980e6564110370a584b9895e3658e160cb453668a6e81998f0e"
-assert sha256(kit.read_bytes()).hexdigest() == sha, "This is not the measured booth ZIP"
+manifest = json.loads(Path(__file__).with_name("booth-kit-manifest.json").read_text())
+expected = manifest["members"]
+measured_sha = manifest["measured_kit_sha256"]
+actual_sha = sha256(kit.read_bytes()).hexdigest()
+js = expected["game/shotcall.js"]["sha256"]
+kind = "original_archive" if actual_sha == measured_sha else "verified_repack"
+verified = {}
+try:
+    with ZipFile(kit) as archive:
+        members = archive.infolist()
+        names = [entry.filename for entry in members]
+        if len(names) != len(expected) or set(names) != set(expected):
+            parser.error("Archive members don't match the manifest (extra, missing or duplicate path)")
+        for entry in members:
+            name = entry.filename
+            ref = expected[name]
+            if entry.is_dir() or entry.file_size != ref["bytes"]:
+                parser.error(f"Archive member size/type mismatch: {name}")
+            data = archive.read(entry)
+            if sha256(data).hexdigest() != ref["sha256"]:
+                parser.error(f"Archive member SHA-256 mismatch: {name}")
+            verified[name] = data
+except (BadZipFile, OSError, RuntimeError) as error:
+    parser.error(f"Cannot verify ZIP: {error}")
+
+kit_identity = {
+    "kit_sha256": actual_sha,
+    "measured_kit_sha256": measured_sha,
+    "archive_kind": kind,
+    "verified_members": len(verified),
+}
+if args.verify_only:
+    print(json.dumps(kit_identity, indent=2))
+    raise SystemExit(0)
 
 # The answer oracle consults public scenario JSON by the prompt visible in the game.
 # It never reads or writes localStorage, game internals, or the spectator result.
@@ -46,13 +80,14 @@ plan = (
 if args.smoke:
     plan = ("abandon-solo",)
 
-report={'kit_sha256':sha,'javascript_sha256':js,'plan':plan,'rounds':[],'network':'all non-loopback page requests blocked; Chrome proxy points to closed loopback port with only implicit localhost bypass; no change to physical Wi-Fi or OS network','clock':'uninstrumented real monotonic wall time; no virtual browser clock'}
+report={**kit_identity,'javascript_sha256':js,'plan':plan,'rounds':[],'network':'all non-loopback page requests blocked; Chrome proxy points to closed loopback port with only implicit localhost bypass; no change to physical Wi-Fi or OS network','clock':'uninstrumented real monotonic wall time; no virtual browser clock'}
 emit=lambda key,**data: print(key,json.dumps(data,ensure_ascii=False),flush=True)
 
 with TemporaryDirectory(prefix='shotcall-endurance-') as work:
- with ZipFile(kit) as z:
-  assert z.testzip() is None and sha256(z.read('game/shotcall.js')).hexdigest()==js
-  z.extractall(work)
+ for name, data in verified.items():
+  output = Path(work) / name
+  output.parent.mkdir(parents=True, exist_ok=True)
+  output.write_bytes(data)
  launcher=Popen(['python3',str(Path(work)/'launch.py')],stdout=PIPE,stderr=PIPE,text=True)
  try:
   assert url in launcher.stdout.readline()
@@ -77,7 +112,7 @@ with TemporaryDirectory(prefix='shotcall-endurance-') as work:
    expect(p.get_by_text('Booth mode',exact=False)).to_be_visible()
    expect(spec.locator('main.spectator')).to_be_visible()
    start=monotonic()
-   emit('BEGIN',browser=br.version,kit_sha256=sha,js_sha256=js,plan=plan)
+   emit('BEGIN',browser=br.version,**kit_identity,js_sha256=js,plan=plan)
    expected_scores={}
    expected_duels=Counter()
 

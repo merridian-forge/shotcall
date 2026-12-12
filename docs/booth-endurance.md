@@ -11,7 +11,7 @@ It is not a visitor or physical booth test.
 - Linux, headless Chrome 158.0.8127.107, one disposable browser profile. One booth tab and one spectator tab used the ZIP’s real Python launcher on loopback.
 - Browser Internet traffic was blocked: non-loopback page requests were aborted, background networking was disabled, and the browser proxy pointed to a closed local port. Host Wi-Fi was not changed.
 - No virtual browser clock. The script made choices through the game’s controls and compared visible results. It did not inject scoreboard data or access the storage implementation. A final fresh spectator tab checked the saved results.
-- ZIP SHA-256: `938e3dd8dbdb1107830d378e6d7ce328db7b4ba00b9e572f7509b7d93fef4efb`.
+- Original measured ZIP SHA-256: `938e3dd8dbdb1107830d378e6d7ce328db7b4ba00b9e572f7509b7d93fef4efb`.
 - Game JavaScript SHA-256: `9ace31d323de2980e6564110370a584b9895e3658e160cb453668a6e81998f0e`.
 
 ## What happened
@@ -32,9 +32,13 @@ of memory leaks, validate physical monitors or touch hardware, or cover other br
 ## Reproduce
 
 Use the [booth build instructions](../booth/README.md#build-a-new-kit-from-source)
-to produce the exact ZIP above, or use a retained copy. If the SHA-256 does not match,
-the harness stops instead of treating a different build as the measured release. Use
-a checkout with the same scenario content.
+to produce the tested payload, or use a retained copy. The ZIP container may have
+different timestamps or compression when rebuilt. The harness accepts that repack
+only if the exact set of 14 paths, file sizes and SHA-256 hashes match the
+[measured archive manifest](qa/booth-kit-manifest.json); added, missing, duplicate
+or changed members are rejected. Each new report records the actual archive hash
+separately from the original measurement and identifies an original or repacked ZIP.
+Use a checkout with the same scenario content.
 
 With the Python Playwright package and a local Chrome/Chromium installed, run:
 
@@ -44,6 +48,6 @@ python3 docs/qa/soak-booth.py /path/to/shotcall-debrief-booth.zip \
 ```
 
 Use a new report path, make sure port 8765 on loopback is free, and leave the invocation
-running for approximately 19 minutes. Use `--smoke` for one real-time abandoned-turn
-check instead. The full harness opens no production scoreboards and sends no game traffic
+running for approximately 19 minutes. Use `--verify-only` to check the archive
+without starting Chrome, or `--smoke` for one real-time abandoned-turn check. The full harness opens no production scoreboards and sends no game traffic
 off loopback.
