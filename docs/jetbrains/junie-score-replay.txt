@@ -1,0 +1,19 @@
+
+=== baseline ===
+Archive SHA-256: 0d593a475c070c1733f842622f95dffc5b941b2eaeaaf548face3dd135294452
+Concurrent same-origin solo saves: 0/5 fresh observers saw both.
+Legacy lost-update observations: 5/5 (a zero-failure repeat is inconclusive).
+
+=== junie ===
+Archive SHA-256: 4dd5aeadcd076900e3510f6348a4f081fa1c1f2a489ce67f2b7a911193b5db2c
+Concurrent same-origin solo saves: 5/5 fresh observers saw both.
+RED—Interrupted cleanup: same run was offered again and replaced CR8 with NE9.
+RED—Write failure: player saw NF1 as saved; spectator did not; pending was lost.
+No page errors or off-loopback requests in Chrome 158.0.8127.107.
+
+=== hardened ===
+Archive SHA-256: 3d3d76ea722e9d45488081b1ecb4c75b87446e9faa26ed57d7204e1501a86139
+Concurrent same-origin solo saves: 5/5 fresh observers saw both.
+GREEN—Interrupted cleanup: no new signing form and original CR8 remains.
+GREEN—Write failure: clear notice, no ghost, recovered score saved once on retry.
+No page errors or off-loopback requests in Chrome 158.0.8127.107.
