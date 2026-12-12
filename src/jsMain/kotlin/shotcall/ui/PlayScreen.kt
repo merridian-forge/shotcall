@@ -7,6 +7,7 @@ import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.KeyboardEvent
+import shotcall.game.BoothIdle
 import shotcall.game.Deck
 import shotcall.game.Outcome
 import shotcall.game.Phase
@@ -24,6 +25,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private val countdownMs = if (demo) 0L else COUNTDOWN_MS
 
     private var session: Session? = null
+    private var boothIdle: BoothIdle? = null
     private var shown: Phase? = null
     private var scenario: Scenario? = null
     private var frameRequest: Int? = null
@@ -144,7 +146,12 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private fun press(player: Int, slot: Int) {
         val current = session ?: return
-        if (current.call(player, slot, app.now())) sync(current)
+        val now = app.now()
+        if (leaveAbandonedRun(current, now)) return
+        if (current.call(player, slot, now)) {
+            boothIdle?.acceptedCall(now)
+            sync(current)
+        }
     }
 
     private fun frame(time: Double) {
@@ -154,6 +161,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             val left = countdownMs - (now - createdAt)
             if (left <= 0) begin(now) else countdown(left)
         } else if (!current.finished) {
+            if (leaveAbandonedRun(current, now)) return
             if (demo) bot(current, now)
             current.advance(now)
             sync(current)
@@ -162,6 +170,12 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         frameTime = time
         mapView.draw(scenario, time, playedFrom?.let { time - it })
         frameRequest = window.requestAnimationFrame(::frame)
+    }
+
+    private fun leaveAbandonedRun(current: Session, now: Long): Boolean {
+        if (current.finished || boothIdle?.shouldLeave(now, current.endsAt) != true) return false
+        app.showTitle()
+        return true
     }
 
     private fun countdown(leftMs: Long) {
@@ -176,6 +190,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private fun begin(now: Long) {
         overlay.toggle("is-on", false)
+        if (app.boothMode && !demo) boothIdle = BoothIdle(now)
         session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now).also(::sync)
         if (!demo) {
             app.sound.start()

@@ -26,6 +26,7 @@ interface Screen {
 
 /** Owns the page: shows one screen at a time and routes keyboard and pointer input to it. */
 class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<Scenario>) {
+    val boothMode: Boolean = window.location.search.removePrefix("?").split("&").any { it == "booth=1" }
     val rules = Rules()
     val store = Store()
     val sound = Sound { store.muted }

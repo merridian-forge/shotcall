@@ -21,7 +21,7 @@ class TitleScreen(private val app: App) : Screen {
         table.setAttribute("aria-hidden", "true")
         backdrop = MapView(table, app.map, app.reducedMotion)
         add("section", "title-intro") {
-            add("p", "eyebrow", "Game sense, on the clock")
+            add("p", "eyebrow", if (app.boothMode) "Booth mode · Game sense, on the clock" else "Game sense, on the clock")
             add("h1", "wordmark", "Shotcall")
             add("p", "lede", "A round is falling apart and five players are waiting for one voice. Read the map, make the call.")
             add("ol", "steps") {
