@@ -1,21 +1,23 @@
-# How Shotcall was built: the workflow, and where IntelliJ IDEA fits
+# Shotcall: a verified JetBrains workflow
 
-Shotcall was built over two days by one person, with an AI coding agent writing most of the code
-and IntelliJ IDEA acting as the independent check on that code. This file explains that loop
-honestly: what each tool did, what it caught, and what did not work. Every claim points to a commit
-or a picture in this repository.
+The first Shotcall build used Claude Code for implementation and IntelliJ IDEA
+for code review. Junie later implemented the offline tournament feature; an
+independent follow-up then fixed two storage edge cases. The evidence below
+separates those contributions.
 
 ## The tools
 
 | Tool | Role |
 | --- | --- |
-| Claude Code (Anthropic) | Coding agent: game rules, content validator, browser UI, tests, the 42 situations |
-| IntelliJ IDEA Community 2025.2.6.5 (build IC-252.28539.166) | Gradle import, running the test suite, and the Kotlin inspections the code is held to |
-| Gradle 9.9.4, Kotlin Multiplatform 2.5.0 | One engine compiled for the JVM (tests) and for the browser (the game) |
-| GitHub Actions | Tests on every push, and the playable build published to GitHub Pages |
+| Claude Code (Anthropic) | Original game rules, content validator, browser UI, tests, and scenarios |
+| IntelliJ IDEA Community 2025.2.6.5 (build IC-252.28539.166) | Gradle import, running tests, and Kotlin inspections |
+| JetBrains Junie in IntelliJ IDEA | Offline spectator board, per-run score storage, and unsigned-score recovery |
+| Gradle 9.9.4, Kotlin Multiplatform 2.5.0 | One engine compiled for JVM tests and the browser |
+| GitHub Actions | Tests on pull requests and main; deployment from main |
 
-No JetBrains AI product (Junie, AI Assistant, JetBrains Air) was used for the original entry. The story
-below is about the IDE. The **Tournament Mode** added today, however, was built entirely by **Junie**.
+Junie, JetBrains Air and JetBrains AI Assistant were not used for the original
+prototype. This case study does not attribute the original game to Junie or
+claim that Junie performed the independent regression work.
 
 ## The loop
 
@@ -89,43 +91,62 @@ reliable parts of the IDE on this multiplatform project.
 - No hidden crash path in the DOM helpers (`!!` removed).
 - A profile anyone can rerun before a pull request, from the IDE or from a terminal.
 
-The AI agent made the game exist in two days. IntelliJ IDEA is what made the result reviewable.
+The IntelliJ inspections gave the prototype a repeatable review gate.
 
 ---
 
 ## What Junie built: offline tournament mode
 
-Shotcall already ran solo and local duels. A crowded booth also needs a second screen the
-audience can follow, and two scoring windows must not overwrite one another. We asked Junie
-in IntelliJ IDEA to build the spectator view and solve those problems without a server.
+**The task:** Let a booth operator show a live scoreboard on a second monitor,
+with no server and no Internet dependency. Preserve a local solo or duel result
+even if another window also saves. We asked Junie in IntelliJ IDEA to implement
+the spectator view and the storage changes. This is a task summary, not a quoted
+prompt or a reconstruction of a private session.
 
-- [SpectatorScreen.kt](src/jsMain/kotlin/shotcall/ui/SpectatorScreen.kt) adds a live leaderboard
-  and recent duels at `?spectator=1`, for another window in the same browser profile and origin.
-- [Store.kt](src/jsMain/kotlin/shotcall/ui/Store.kt) stores one event per run ID instead of rewriting
-  the whole leaderboard. Browser storage events drive the spectator; records rebuild the
-  display on reload. No external service is needed.
-- [Session.kt](src/commonMain/kotlin/shotcall/game/Session.kt) carries the same run ID through
-  completion and result recovery. The scoring window can resume an unsigned solo result,
-  while the spectator receives only recorded results.
+### From symptom to a reviewable change
 
-### What testing changed
+The [pre-Junie booth build](https://github.com/merridian-forge/shotcall/commit/0db12cb51e0cd372fec864ba521dea8d29a2396d)
+stored the whole leaderboard as one value. In two observed Chrome runs, both
+players saw their own new score, but a newly opened observer saw only one:
+one window's write had replaced the other window's update.
 
-Before the change, independent Chrome windows could both show their own new score while a fresh
-observer saw only one; that happened twice in our baseline tests. On Junie's review build, five
-clean Chrome runs observed both scores live and after reopening the spectator. They also checked
-normal pending-result recovery, the player's highlighted row, Skip and attract demo leaving no
-scores, and duel results surviving reload.
+The [imported Junie review](https://github.com/merridian-forge/shotcall/commit/e1bff9b5cb1fac9d9952b539f9fdfebe06d1655a)
+shows the actual implementation. It assigns a stable ID to each run, writes an
+independent record for each score or duel, and updates the spectator via browser
+storage events. A fresh viewer rebuilds the board from those records. It also
+recovers an unsigned solo score after reload. The same browser profile and
+origin are required; this is not multi-machine networking.
 
-The independent follow-up review deliberately interrupted pending cleanup after a confirmed write,
-then simulated a browser storage quota error on a different run. Those tests exposed two issues:
-a recovered form could replace an already-saved tag, and a failed write appeared successful.
-The follow-up checks a saved run ID directly, not just the visible ranking, and retains the
-unsigned result with a retry message when a score cannot be saved.
-[StoreTest.kt](src/jsTest/kotlin/shotcall/ui/StoreTest.kt) covers the stored-ID and failed-write behavior.
+| Check | Before or on the initial review | After |
+| --- | --- | --- |
+| Two solo saves from separate windows | Both local rows appeared, but one score disappeared from a fresh observer in two baseline observations. | On the Junie review build, both scores appeared live and after reopening the spectator in five repeated Chrome runs. |
+| Interrupted pending cleanup after a confirmed save | On the Junie review build, reloading reopened the signing form. Signing again as a different tag replaced the original tag. | The original tag remains; reload does not offer a second signature. |
+| Browser quota error while saving a score | On the Junie review build, the player saw a highlighted score, but the live and fresh spectator had no entry, and the unsigned result was lost. | The player sees a retry message, no score is published, and the unsigned result can be recovered and saved once. |
 
-### Try it
+A [recorded five-attempt replay](docs/jetbrains/junie-score-replay.txt) reproduced
+the difference: a fresh observer kept both scores in 0/5 legacy attempts and 5/5
+attempts on each of the Junie review and independently hardened builds. These
+are scripted observations, not an estimate of how often the race would occur
+at a booth.
 
-Serve the build at one local address. Open `?booth=1` for play and `?spectator=1` in a
-second window of the same browser profile. Complete a solo run, save a tag, and watch the
-spectator change without refreshing. Complete a duel to show the recent-duels feed. This is a
-same-browser, same-origin mode, not a networked tournament.
+The bottom two rows were found and fixed during **independent follow-up review**,
+not by Junie. The [hardening diff](https://github.com/merridian-forge/shotcall/commit/732f2249aecfc52a9cab2e98ec10d98915237788)
+shows the durable-ID check and explicit failed-write path. The
+[stored-ID and failed-write unit tests](src/jsTest/kotlin/shotcall/ui/StoreTest.kt)
+cover a saved score outside the visible ranking and rejection of an unsaved
+ghost score. The [release CI](https://github.com/merridian-forge/shotcall/actions/runs/49008895906)
+and [subsequent endurance report](docs/booth-endurance.md) are separate evidence,
+not measurements of Junie's speed or work share.
+
+### Reproduce or watch it work
+
+The [revision guide and evidence record](docs/jetbrains/junie-workflow-evidence.md)
+links the historical artifacts and shows how to replay the checks in a disposable
+Chrome profile. The quota and interrupted-cleanup cases are deliberate local
+fault simulations; no production scoreboard or real player's data is touched.
+
+To see the shipped behavior, open [play](https://merridian-forge.github.io/shotcall/?booth=1)
+and the [spectator view](https://merridian-forge.github.io/shotcall/?spectator=1)
+in two windows of the same regular browser profile. Finish a solo run and
+save a tag; the other window updates without refreshing. Complete a duel to
+see its result on the spectator display.
