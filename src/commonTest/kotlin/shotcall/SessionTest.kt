@@ -239,6 +239,67 @@ class SessionTest {
     }
 
     @Test
+    fun aStaleButtonCannotAnswerAnUnseenRoundAfterADelayedFrame() {
+        val s = session()
+        assertFalse(s.call(0, 0, 10_300))
+        assertEquals(1, s.deciding().number)
+        assertTrue(s.deciding().calls.isEmpty())
+        assertEquals(1, s.review.size)
+        assertTrue(s.call(0, s.best(), 10_310))
+    }
+
+    @Test
+    fun aKeyAtTheEndOfRevealCannotAnswerTheNextRound() {
+        val s = session()
+        s.call(0, s.best(), 1_100)
+        assertFalse(s.call(0, 0, s.reveal().endsAt))
+        assertTrue(s.deciding().calls.isEmpty())
+    }
+
+    @Test
+    fun endingDuringRevealStopsExactlyOnTheBuzzer() {
+        val s = session(rules = Rules(sessionMs = 1_000))
+        assertTrue(s.call(0, s.wrong(), s.endsAt - 1))
+        s.advance(s.endsAt)
+        assertTrue(s.finished)
+        assertEquals(1, s.review.size)
+    }
+
+    @Test
+    fun fullDecisionWindowEndingExactlyOnTheBuzzerCountsAsTimeout() {
+        val s = session(rules = Rules(sessionMs = 6_000))
+        s.advance(s.endsAt)
+        assertEquals(1, s.scores.single().answered)
+        assertFalse(s.review.single().players.single()!!.correct)
+    }
+
+    @Test
+    fun reviewUsesTheDisplayedShuffleAndKeepsBothDuelChoicesAndTimes() {
+        val s = session(players = 2)
+        val displayed = s.deciding()
+        val picked = s.wrong()
+        s.call(0, picked, 1_120)
+        s.call(1, displayed.presentation.bestSlot, 1_990)
+        val round = s.review.single()
+        assertEquals(displayed.presentation.calls[picked], round.presentation.calls[round.players[0]!!.call!!.slot])
+        assertEquals(120, round.players[0]!!.call!!.atMs - round.startedAt)
+        assertEquals(s.scores[1].score, round.players[1]!!.points)
+        assertEquals(displayed.presentation.scenario.best, round.presentation.order[round.players[1]!!.call!!.slot])
+    }
+
+    @Test
+    fun aShortFinalRoundIncludesOnlyScoredSeats() {
+        val s = session(players = 2, rules = Rules(sessionMs = 1_000))
+        s.call(1, s.best(), 1_800)
+        s.advance(s.endsAt)
+        assertNull(s.review.single().players[0])
+        assertTrue(s.review.single().players[1]!!.correct)
+        val silent = session(rules = Rules(sessionMs = 1_000))
+        silent.advance(silent.endsAt)
+        assertTrue(silent.review.isEmpty())
+    }
+
+    @Test
     fun rulesRejectNonsense() {
         assertFailsWith<IllegalArgumentException> { Rules(revealMs = 2_000, missRevealMs = 1_000) }
         assertFailsWith<IllegalArgumentException> { Rules(sessionMs = 0) }

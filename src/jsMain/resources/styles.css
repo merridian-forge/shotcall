@@ -1296,3 +1296,19 @@ body {
     opacity: 0.32;
   }
 }
+
+.round-review {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  padding: var(--gap);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.round-review summary { cursor: pointer; font-weight: 600; }
+.review-content { display: grid; gap: .55em; margin: 1em 0; max-width: 68ch; }
+.review-pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65em; }
+.review-right, .review-answer { color: var(--us); }
+.review-wrong { color: var(--them); }
+.round-review button:disabled { opacity: .45; }

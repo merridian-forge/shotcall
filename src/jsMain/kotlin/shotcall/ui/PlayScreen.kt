@@ -26,6 +26,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private var session: Session? = null
     private var shown: Phase? = null
     private var scenario: Scenario? = null
+    private var disposed = false
     private var frameRequest: Int? = null
     private var exitTimer: Int? = null
     private var lastTick = -1
@@ -123,6 +124,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     override fun dispose() {
         if (!demo) app.sound.stopMusic()
+        disposed = true
         frameRequest?.let(window::cancelAnimationFrame)
         exitTimer?.let(window::clearTimeout)
         frameRequest = null
@@ -144,7 +146,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private fun press(player: Int, slot: Int) {
         val current = session ?: return
-        if (current.call(player, slot, app.now())) sync(current)
+        current.call(player, slot, app.now())
+        sync(current)
     }
 
     private fun frame(time: Double) {
@@ -157,6 +160,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             if (demo) bot(current, now)
             current.advance(now)
             sync(current)
+            if (disposed) return
             timers(current, now)
         }
         frameTime = time
@@ -250,7 +254,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         overlayFigure.textContent = "Time"
         overlayText.textContent = ""
         val scores = current.scores
-        exitTimer = window.setTimeout({ if (players == 2) app.showDuelResult(scores) else app.showResult(scores[0]) }, FINISH_PAUSE_MS)
+        exitTimer = window.setTimeout({ if (players == 2) app.showDuelResult(scores, current.review) else app.showResult(scores[0], current.review) }, FINISH_PAUSE_MS)
     }
 
     private fun timers(current: Session, now: Long) {

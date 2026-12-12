@@ -22,6 +22,9 @@ Play it in the browser: <https://merridian-forge.github.io/shotcall/> (also on i
 `M` turns the sound on and off, `F` toggles full screen. The rules, the scoring and the reasons behind them
 are in [docs/design.md](docs/design.md).
 
+After the buzzer, open **Review your calls** to compare each decision with the best call and see why.
+In duels both choices and response times appear together in the same round history.
+
 ## Build and run
 
 You need a JDK 21. Everything else is fetched by the Gradle wrapper.

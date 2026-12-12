@@ -6,6 +6,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.KeyboardEvent
 import shotcall.game.PlayerScore
+import shotcall.game.RoundReview
 import shotcall.game.Rules
 import shotcall.model.GameMap
 import shotcall.model.Scenario
@@ -47,9 +48,9 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
 
     fun play(players: Int, demo: Boolean = false): Unit = show(PlayScreen(this, players, demo))
 
-    fun showResult(score: PlayerScore): Unit = show(ResultScreen(this, score))
+    fun showResult(score: PlayerScore, rounds: List<RoundReview>): Unit = show(ResultScreen(this, score, rounds))
 
-    fun showDuelResult(scores: List<PlayerScore>): Unit = show(DuelResultScreen(this, scores))
+    fun showDuelResult(scores: List<PlayerScore>, rounds: List<RoundReview>): Unit = show(DuelResultScreen(this, scores, rounds))
 
     fun toggleMute() {
         store.muted = !store.muted

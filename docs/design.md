@@ -94,3 +94,11 @@ licensed match data for a booth; those packs are loaded from disk and are never 
   screens go back to the front page after 40 s.
 - A run cannot be paused. Leaving the tab ends it without a score.
 - Tags on the board are three letters or digits, arcade style.
+
+### After the buzzer
+
+The results page keeps the calls from this run in memory. Open **Review your calls** to revisit
+the first miss, then move through the rounds in either direction. A duel shows each seat's actual
+choice and response time next to the correct call and the tactical explanation. A full six-second
+timeout counts as a miss. If the run cuts a decision short, only calls already made count.
+The debrief is discarded when the player leaves the result screen. The leaderboard stores only totals.

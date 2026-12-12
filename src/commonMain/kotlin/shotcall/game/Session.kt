@@ -15,6 +15,11 @@ data class Call(val slot: Int, val atMs: Long)
 /** What one player got out of a situation. [call] is null when the player let the clock run out. */
 data class Outcome(val call: Call?, val correct: Boolean, val points: Int, val speedBonus: Boolean)
 
+/** One scored situation, in presentation order. Null outcomes were cut short by the session clock. */
+data class RoundReview(
+    val number: Int, val presentation: Presentation, val startedAt: Long, val players: List<Outcome?>,
+)
+
 sealed interface Phase {
     /** A situation is on screen and the decision clock runs until [deadline]. */
     data class Deciding(val number: Int, val presentation: Presentation, val startedAt: Long, val deadline: Long, val calls: Map<Int, Call>) : Phase
@@ -44,6 +49,9 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
     private val totals = MutableList(playerCount) { PlayerScore() }
     val scores: List<PlayerScore> get() = totals.toList()
 
+    private val rounds = mutableListOf<RoundReview>()
+    val review: List<RoundReview> get() = rounds.toList()
+
     val finished: Boolean get() = phase is Phase.Finished
 
     fun remainingMs(now: Long): Long = (endsAt - now).coerceIn(0, rules.sessionMs)
@@ -54,10 +62,12 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
      */
     fun call(player: Int, slot: Int, now: Long): Boolean {
         require(player in 0 until playerCount) { "unknown player $player" }
+        val displayed = phase
         advance(now)
         val current = phase as? Phase.Deciding ?: return false
+        if (current !== displayed || now < current.startedAt) return false
         if (slot !in current.presentation.calls.indices || player in current.calls) return false
-        val at = now.coerceAtLeast(current.startedAt)
+        val at = now
         val updated = current.copy(calls = current.calls + (player to Call(slot, at)))
         phase = updated
         if (updated.calls.size == playerCount) resolve(updated, at, missingIsWrong = true)
@@ -71,7 +81,7 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
                 is Phase.Deciding -> {
                     if (now < current.deadline) return
                     val sessionOver = current.deadline >= endsAt
-                    resolve(current, current.deadline, missingIsWrong = !sessionOver)
+                    resolve(current, current.deadline, missingIsWrong = current.deadline - current.startedAt == rules.decisionMs)
                     if (sessionOver) phase = Phase.Finished
                 }
                 is Phase.Reveal -> {
@@ -117,6 +127,8 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
                 }
             }
         }
-        phase = Phase.Reveal(current.number, current.presentation, outcomes, at + rules.revealMs(outcomes.all { it.correct }))
+        val scored = outcomes.map { it.takeIf { outcome -> outcome.call != null || missingIsWrong } }
+        if (scored.any { it != null }) rounds += RoundReview(current.number, current.presentation, current.startedAt, scored)
+        phase = Phase.Reveal(current.number, current.presentation, outcomes, minOf(endsAt, at + rules.revealMs(outcomes.all { it.correct })))
     }
 }
