@@ -6,6 +6,7 @@ import org.w3c.dom.events.KeyboardEvent
 import shotcall.game.Entry
 import shotcall.game.PlayerScore
 import shotcall.game.PlayerTag
+import shotcall.game.DuelRecord
 
 /** Returns to the title when nobody touches the machine for a while, so a booth never stays on a stale screen. */
 private class IdleExit(private val app: App) {
@@ -126,13 +127,15 @@ class ResultScreen(private val app: App, private val score: PlayerScore) : Scree
 
     private fun save() {
         if (saved || tag.isEmpty()) return
-        val entry = Entry(PlayerTag.final(tag), score.score, score.correct, score.answered, score.bestStreak, app.epochNow())
+        val entry = Entry(PlayerTag.final(tag), score.score, score.correct, score.answered, score.bestStreak, app.epochNow(), score.id)
         app.store.record(entry)
+        app.store.pendingScore = null
         board(app.store.board.entries.firstOrNull { it == entry })
     }
 
     private fun board(mine: Entry?) {
         saved = true
+        app.store.pendingScore = null
         val board = app.today().let { (from, until) -> app.store.board.between(from, until) }
         body.clear()
         body.add("h2", text = "Today's board")
@@ -197,6 +200,14 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
     }
 
     init {
+        val (first, second) = scores
+        val winner = when {
+            first.score > second.score -> 1
+            second.score > first.score -> 2
+            else -> 0
+        }
+        val duelId = first.id.ifEmpty { app.store.generateId() }
+        app.store.recordDuel(DuelRecord(first.score, second.score, winner, app.epochNow(), duelId))
         idle.rest()
     }
 

@@ -3,6 +3,7 @@ package shotcall.ui
 import kotlin.math.ceil
 import kotlin.random.Random
 import kotlinx.browser.window
+import kotlinx.serialization.json.Json
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
@@ -11,6 +12,7 @@ import shotcall.game.BoothIdle
 import shotcall.game.Deck
 import shotcall.game.Outcome
 import shotcall.game.Phase
+import shotcall.game.PlayerScore
 import shotcall.game.Session
 import shotcall.model.Economy
 import shotcall.model.RelayState
@@ -191,7 +193,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private fun begin(now: Long) {
         overlay.toggle("is-on", false)
         if (app.boothMode && !demo) boothIdle = BoothIdle(now)
-        session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now).also(::sync)
+        val ids = List(players) { app.store.generateId() }
+        session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now, ids).also(::sync)
         if (!demo) {
             app.sound.start()
             app.sound.startMusic()
@@ -265,6 +268,12 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         overlayFigure.textContent = "Time"
         overlayText.textContent = ""
         val scores = current.scores
+
+        // Save pending score for recovery if it's a solo run
+        if (players == 1) {
+            app.store.pendingScore = Json.encodeToString(PlayerScore.serializer(), scores[0])
+        }
+
         exitTimer = window.setTimeout({ if (players == 2) app.showDuelResult(scores) else app.showResult(scores[0]) }, FINISH_PAUSE_MS)
     }
 

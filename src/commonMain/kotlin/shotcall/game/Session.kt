@@ -1,12 +1,16 @@
 package shotcall.game
 
+import kotlinx.serialization.Serializable
+
 /** Running totals of one player. */
+@Serializable
 data class PlayerScore(
     val score: Int = 0,
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val correct: Int = 0,
     val answered: Int = 0,
+    val id: String = "",
 )
 
 /** A call made by a player: the slot picked on screen and when, in session time. */
@@ -31,7 +35,7 @@ sealed interface Phase {
  * The session owns no clock. The caller passes the current time to [call] and [advance], which makes a run
  * repeatable: the same deck, the same calls at the same times always give the same scores.
  */
-class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, val startedAt: Long) {
+class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, val startedAt: Long, ids: List<String> = emptyList()) {
     init {
         require(playerCount in 1..2) { "a session is for one or two players" }
     }
@@ -41,7 +45,9 @@ class Session(val rules: Rules, private val deck: Deck, val playerCount: Int, va
     var phase: Phase = deciding(0, startedAt)
         private set
 
-    private val totals = MutableList(playerCount) { PlayerScore() }
+    private val totals = MutableList(playerCount) { index ->
+        PlayerScore(id = ids.getOrElse(index) { "" })
+    }
     val scores: List<PlayerScore> get() = totals.toList()
 
     val finished: Boolean get() = phase is Phase.Finished
