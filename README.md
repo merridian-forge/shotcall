@@ -39,6 +39,11 @@ Either duel player's accepted answer keeps the run active. The attract demo, nor
 
 See the [20-turn booth endurance report](docs/booth-endurance.md) and the [first-visitor viewport checks](docs/first-visitor-viewport.md).
 
+Open a second tab at `?spectator=1` from the exact same game origin for the **Arena board**:
+its featured result updates after a completed Duel, and signed Solo scores fill the separate
+leaderboard. No refresh or account is required. This is a read-only second display for the
+same browser profile, not a network feed or current-round telemetry. See the [Arena board checks](docs/arena-board-proof.md).
+
 ## Build and run
 
 You need a JDK 21. Everything else is fetched by the Gradle wrapper.
