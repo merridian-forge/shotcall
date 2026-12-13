@@ -5,16 +5,17 @@ import shotcall.game.RoundReview
 import shotcall.game.chooseClockFlip
 
 /** Optional and untimed. Nothing here can submit a score or affect the next visitor's run. */
-internal fun HTMLElement.clockFlip(app: App, rounds: List<RoundReview>) {
+internal fun HTMLElement.clockFlip(app: App, rounds: List<RoundReview>, standalone: Boolean = false) {
     val card = chooseClockFlip(app.map, app.scenarios, rounds) ?: return
-    add("details", "clock-flip") {
-        add("summary") {
+    add(if (standalone) "section" else "details", "clock-flip") {
+        if (standalone) setAttribute("aria-label", "Try Clock Flip practice")
+        else add("summary") {
             add("span", "flip-title", "Clock Flip")
             add("span", "flip-subtitle", "One fact changes")
         }
         add("div", "flip-body") {
             add("div", "flip-intro") {
-                add("p", "eyebrow", card.roundNumber?.let { "From your run · Round $it" } ?: "Training round · not from your run")
+                if (!standalone) add("p", "eyebrow", card.roundNumber?.let { "From your run · Round $it" } ?: "Training round · not from your run")
                 add("h3", text = "Would you change your call?")
                 add("p", text = card.situation)
             }
@@ -29,7 +30,9 @@ internal fun HTMLElement.clockFlip(app: App, rounds: List<RoundReview>) {
                 }
             }
             val question = add("div", "flip-question") {
-                add("p", "hint", "Same positions. New clock. Which call works now? No effect on your score.")
+                if (standalone) add("p", "flip-clue",
+                    "Map: walk ${card.route.seconds} s · ${card.objective} ${card.actionSeconds} s")
+                else add("p", "hint", "Same positions. New clock. Which call works now? No effect on your score.")
             }
             val choices = question.add("div", "flip-choices") {
                 setAttribute("role", "group")

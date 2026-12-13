@@ -10,7 +10,7 @@ import shotcall.game.DuelRecord
 import shotcall.game.RoundReview
 
 /** Returns to the title when nobody touches the machine for a while, so a booth never stays on a stale screen. */
-private class IdleExit(private val app: App) {
+internal class IdleExit(private val app: App) {
     private var timer: Int? = null
 
     fun rest() {
