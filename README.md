@@ -27,6 +27,10 @@ In duels both choices and response times appear together in the same round histo
 The debrief is available on the live result. An unsigned solo score can be recovered after reload,
 but its round-by-round debrief is not stored.
 
+Try **Clock Flip** on the result after saving or skipping your score. It changes only the clock and
+asks you to rethink a call, then shows the route timing. The drill is optional and unscored.
+See the [Clock Flip judge guide and verification](docs/clock-flip-proof.md).
+
 ### At an event booth
 
 Open the game with `?booth=1` on the end of its URL. The front page shows **Booth mode**.

@@ -61,6 +61,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
         if (rounds == null) {
             add("p", "hint", "This score was recovered after reload. Call-by-call review is unavailable.")
         } else {
+            clockFlip(app, rounds)
             roundReview(rounds)
         }
     }
@@ -198,6 +199,7 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
                 }
             }
         }
+        clockFlip(app, rounds)
         roundReview(rounds)
         add("div", "result-actions") {
             button("primary", onPress = { app.play(2) }) {
