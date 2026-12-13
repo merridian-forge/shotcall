@@ -1,9 +1,11 @@
 package shotcall.ui
 
 import kotlinx.browser.window
+import kotlinx.browser.document
 
 /** Short synthesised cues and a quiet run loop. Nothing is loaded from the network and nothing plays before the first input. */
-class Sound(private val isMuted: () -> Boolean) {
+class Sound(private val isMuted: () -> Boolean, private val musicEnabled: () -> Boolean) {
+    private var musicBus: dynamic = null
     private var context: dynamic = null
     private var music: Int? = null
     private var nextStep = 0.0
@@ -13,7 +15,9 @@ class Sound(private val isMuted: () -> Boolean) {
     /** Browsers only allow audio after a user gesture; call this from one. */
     fun unlock() {
         if (context != null) {
-            if (context.state == "suspended") context.resume()
+            if (context.state == "suspended" || context.state == "interrupted") {
+                try { context.resume().catch { _: dynamic -> null } } catch (_: Throwable) {}
+            }
             return
         }
         val constructor: dynamic = js("window.AudioContext || window.webkitAudioContext")
@@ -58,13 +62,22 @@ class Sound(private val isMuted: () -> Boolean) {
     fun startMusic() {
         stopMusic()
         val audio = context ?: return
+        if (!musicEnabled() || isMuted() || document.asDynamic().hidden == true || audio.state != "running") return
+        try {
+            val bus = audio.createGain()
+            bus.gain.value = MUSIC_LEVEL
+            bus.connect(audio.destination)
+            musicBus = bus
+        } catch (_: Throwable) {
+            return
+        }
         urgent = false
         step = 0
         nextStep = (audio.currentTime as Double) + 0.05
         music = window.setInterval({ schedule() }, SCHEDULE_MS)
     }
 
-    /** The last seconds of a run: the arpeggio doubles its pace. */
+    /** Keep the bed quieter and sparser in the last seconds of a run. */
     fun hurry(on: Boolean) {
         urgent = on
     }
@@ -72,29 +85,33 @@ class Sound(private val isMuted: () -> Boolean) {
     fun stopMusic() {
         music?.let(window::clearInterval)
         music = null
+        try { musicBus?.disconnect() } catch (_: Throwable) {}
+        musicBus = null
     }
 
     private fun schedule() {
         val audio = context ?: return stopMusic()
+        val bus = musicBus ?: return stopMusic()
+        if (!musicEnabled() || isMuted() || document.asDynamic().hidden == true || audio.state != "running") return stopMusic()
         val now = audio.currentTime as Double
         if (nextStep < now) nextStep = now + 0.02
         while (nextStep < now + LOOKAHEAD_S) {
             val delay = nextStep - now
             val bar = (step / 8) % BASS.size
             val root = BASS[bar]
-            if (step % 4 == 0) tone(root, delay, 0.22, "triangle", 0.07)
-            if (step % 4 == 2) tone(root * 2, delay, 0.08, "triangle", 0.035)
-            if (urgent || step % 2 == 0) {
+            if (step % 4 == 0) tone(root, delay, 0.22, "triangle", if (urgent) 0.026 else 0.07, bus)
+            if (!urgent && step % 4 == 2) tone(root * 2, delay, 0.08, "triangle", 0.035, bus)
+            if (!urgent && step % 2 == 0) {
                 val ratio = ARPEGGIO[step % ARPEGGIO.size].let { if (it == MINOR_THIRD && bar != 0) MAJOR_THIRD else it }
                 val note = root * 4 * ratio
-                tone(note, delay, 0.07, "sine", if (urgent) 0.03 else 0.022)
+                tone(note, delay, 0.07, "sine", 0.022, bus)
             }
             step++
             nextStep += STEP_S
         }
     }
 
-    private fun tone(frequency: Double, delay: Double, duration: Double, shape: String, volume: Double) {
+    private fun tone(frequency: Double, delay: Double, duration: Double, shape: String, volume: Double, destination: dynamic = null) {
         val audio = context ?: return
         if (isMuted()) return
         try {
@@ -106,7 +123,7 @@ class Sound(private val isMuted: () -> Boolean) {
             gain.gain.setValueAtTime(volume, start)
             gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
             oscillator.connect(gain)
-            gain.connect(audio.destination)
+            gain.connect(destination ?: audio.destination)
             oscillator.start(start)
             oscillator.stop(start + duration + 0.02)
         } catch (_: Throwable) {
@@ -115,6 +132,8 @@ class Sound(private val isMuted: () -> Boolean) {
     }
 
     private companion object {
+        // Preserve the character of the source-written loop without masking foreground cues.
+        const val MUSIC_LEVEL = 0.38
         const val SCHEDULE_MS = 50
         const val LOOKAHEAD_S = 0.2
 

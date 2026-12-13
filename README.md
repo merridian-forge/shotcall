@@ -120,6 +120,16 @@ Add an object to a file in `content/scenarios/` (or add a new file there) and ru
 The rule for a good situation: one best call, defensible in one sentence with numbers the player can see.
 The order of the calls is shuffled every time a situation is shown.
 
+## Optional audio
+
+**Music** starts off. Enable it from the front page to hear the quiet background loop
+during active games, with **Sound** still acting as the master switch. Practice, spectator,
+and idle screens do not play music, and the normal timer and verdict cues remain independent.
+
+The four-bar loop is original procedural Web Audio synthesis in
+[`Sound.kt`](src/jsMain/kotlin/shotcall/ui/Sound.kt), covered by this project's MIT licence.
+It uses no recorded samples, downloads, or third-party audio assets.
+
 ## Licence
 
 The code and the situations are under the [MIT licence](LICENSE). The Barlow typefaces in

@@ -51,6 +51,12 @@ class Store(
             if (value == null) removeFromStorage(pendingKey) else write(pendingKey, value)
         }
 
+    var musicEnabled: Boolean = read(MUSIC) == "1"
+        set(value) {
+            field = value
+            if (value) write(MUSIC, "1") else removeFromStorage(MUSIC)
+        }
+
     var muted: Boolean = read(MUTED) == "1"
         set(value) {
             field = value
@@ -237,6 +243,7 @@ class Store(
         const val TOURNAMENT = "shotcall.tournament.v1"
         const val ENTRY_PREFIX = "shotcall.entry."
         const val DUEL_PREFIX = "shotcall.duel."
+        const val MUSIC = "shotcall.music"
         const val MUTED = "shotcall.muted"
         const val PENDING_SCORE = "shotcall.pending"
     }
