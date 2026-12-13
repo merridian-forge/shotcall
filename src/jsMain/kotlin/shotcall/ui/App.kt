@@ -71,6 +71,17 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
 
     fun play(players: Int, demo: Boolean = false): Unit = show(PlayScreen(this, players, demo))
 
+    fun showCoach() {
+        val coach = CoachScreen(this)
+        show(coach)
+        coach.focus()
+    }
+
+    fun leaveCoach() {
+        showTitle()
+        (root.querySelector(".title-coach") as? HTMLElement)?.focus()
+    }
+
     fun showResult(score: PlayerScore, rounds: List<RoundReview>?): Unit = show(ResultScreen(this, score, rounds))
 
     fun showDuelResult(scores: List<PlayerScore>, rounds: List<RoundReview>): Unit = show(DuelResultScreen(this, scores, rounds))
