@@ -30,6 +30,10 @@ but its round-by-round debrief is not stored.
 Try **Clock Flip** on the result after saving or skipping your score. It changes only the clock and
 asks you to rethink a call, then shows the route timing. The drill is optional and unscored.
 See the [Clock Flip judge guide and verification](docs/clock-flip-proof.md).
+The title screen's **Try Clock Flip** is a separate, untimed practice path: start with the
+original short decision, then follow up to four authored situations. A route breakdown
+shows the actual map's corridor times and objective time after each answer. It never writes a score or alters a match.
+See the [route practice replay](docs/clock-flip-practice.md).
 
 ### At an event booth
 

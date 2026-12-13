@@ -39,12 +39,15 @@ private val lessons = listOf(
         "The remaining margin is time to clear the attacker, not proof the retake will succeed."),
 )
 
+internal data class ClockFlipLeg(val from: String, val to: String, val seconds: Int)
+
 /** The map route and objective rules are shared with the timed game, not duplicate constants. */
 internal data class ClockFlip(
     val scenario: Scenario,
     val changedSeconds: Int,
     val route: Route,
     val routeNames: List<String>,
+    val routeLegs: List<ClockFlipLeg>,
     val objective: String,
     val actionSeconds: Int,
     val situation: String,
@@ -77,12 +80,26 @@ internal fun makeClockFlip(map: GameMap, scenario: Scenario, roundNumber: Int? =
     val changed = lesson.changedSeconds
     if (changed !in 1..limit || scenario.clock == required || changed == required ||
         (scenario.clock > required) == (changed > required)) return null
+    val routeNames = route.zones.map { map.zone(it)?.name ?: return null }
+    val routeLegs = route.zones.zipWithNext().mapIndexed { index, (from, to) ->
+        val seconds = map.paths.asSequence().filter { path ->
+            (path.from == from && path.to == to) || (path.to == from && path.from == to)
+        }.minOfOrNull { it.seconds } ?: return null
+        ClockFlipLeg(routeNames[index], routeNames[index + 1], seconds)
+    }
+    if (routeLegs.sumOf { it.seconds } != route.seconds) return null
     return ClockFlip(
-        scenario, changed, route, route.zones.map { map.zone(it)?.name ?: return null },
+        scenario, changed, route, routeNames, routeLegs,
         if (armed) "disarm" else "arm", action, lesson.situation,
         lesson.ifPossible, lesson.ifImpossible, lesson.coaching, roundNumber,
     )
 }
+
+/** The authored untimed practice order starts with the shortest, clearest counterfactual. */
+internal fun clockFlipPractice(map: GameMap, scenarios: List<Scenario>): List<ClockFlip> =
+    lessons.mapNotNull { lesson ->
+        scenarios.firstOrNull { it.id == lesson.scenarioId }?.let { makeClockFlip(map, it) }
+    }
 
 /** First teach a missed applicable call, then a played applicable call, then a labeled training round. */
 internal fun chooseClockFlip(map: GameMap, scenarios: List<Scenario>, rounds: List<RoundReview>): ClockFlip? {
