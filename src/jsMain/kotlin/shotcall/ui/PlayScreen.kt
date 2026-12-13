@@ -116,6 +116,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     override fun onKey(event: KeyboardEvent): Boolean {
         if (demo) return false
         if (event.code == "Escape") {
+            // The final overlay is already a completed duel; let its result and record open.
+            if (players == 2 && session?.finished == true) return true
             if (players == 2) app.leaveDuel() else app.showTitle()
             return true
         }
