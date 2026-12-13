@@ -1,6 +1,7 @@
 package shotcall.ui
 
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLButtonElement
 import shotcall.game.Entry
 import shotcall.game.Leaderboard
 
@@ -8,7 +9,18 @@ import shotcall.game.Leaderboard
 fun HTMLElement.utilityButtons(app: App): () -> Unit {
     lateinit var label: HTMLElement
     fun describe() = if (app.store.muted) "Sound off" else "Sound on"
-    val refresh = { label.textContent = describe() }
+    lateinit var music: HTMLButtonElement
+    lateinit var musicLabel: HTMLElement
+    val refresh: () -> Unit = {
+        label.textContent = describe()
+        music.setAttribute("aria-pressed", app.store.musicEnabled.toString())
+        musicLabel.textContent = if (app.store.musicEnabled) "Music on" else "Music off"
+        music.title = when {
+            !app.store.musicEnabled -> "Enable background music during play"
+            app.store.muted -> "Background music is enabled but Sound is off"
+            else -> "Disable background music during play"
+        }
+    }
     add("div", "utility") {
         button("ghost", onPress = {
             app.toggleMute()
@@ -21,7 +33,15 @@ fun HTMLElement.utilityButtons(app: App): () -> Unit {
             add("span", text = "Full screen")
             add("kbd", text = "F")
         }
+        music = button("ghost utility-music", onPress = {
+            app.toggleMusic()
+            refresh()
+        }) {
+            setAttribute("aria-label", "Music")
+            musicLabel = add("span")
+        }
     }
+    refresh()
     return refresh
 }
 

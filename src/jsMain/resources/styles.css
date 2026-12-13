@@ -1574,3 +1574,14 @@ body {
 .coach-actions button { min-height: 44px; }
 
 .coach .flip-clue { color: var(--us); font-weight: 600; }
+
+/* The optional music switch shares the utility row without moving launch targets. */
+.title .utility-music {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.title .utility-music:focus-visible {
+  outline: 3px solid var(--cyan, #68edff);
+  outline-offset: 3px;
+}

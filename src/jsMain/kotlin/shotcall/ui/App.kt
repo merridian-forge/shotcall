@@ -32,7 +32,7 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
     val spectatorMode: Boolean = window.location.search.removePrefix("?").split("&").any { it == "spectator=1" }
     val rules = Rules()
     val store = Store()
-    val sound = Sound { store.muted }
+    val sound = Sound({ store.muted }, { store.musicEnabled })
     val reducedMotion: Boolean = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
     private var screen: Screen? = null
@@ -40,10 +40,16 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
     fun start() {
         document.addEventListener("keydown", ::keyDown)
         document.addEventListener("pointerdown", { _: Event ->
-            sound.unlock()
+            if (!spectatorMode) sound.unlock()
             screen?.onActivity()
         })
-        document.addEventListener("visibilitychange", { _: Event -> if (document.asDynamic().hidden == true) screen?.onHidden() })
+        document.addEventListener("visibilitychange", { _: Event ->
+            if (document.asDynamic().hidden == true) {
+                sound.stopMusic()
+                screen?.onHidden()
+            }
+        })
+        window.addEventListener("pagehide", { _: Event -> sound.stopMusic() })
 
         val pending = store.pendingScore
         if (spectatorMode) {
@@ -88,6 +94,12 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
 
     fun toggleMute() {
         store.muted = !store.muted
+        if (store.muted) sound.stopMusic()
+    }
+
+    fun toggleMusic() {
+        store.musicEnabled = !store.musicEnabled
+        if (!store.musicEnabled) sound.stopMusic()
     }
 
     fun toggleFullscreen() {
@@ -122,7 +134,7 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
     private fun keyDown(event: Event) {
         event as KeyboardEvent
         if (event.ctrlKey || event.metaKey || event.altKey) return
-        sound.unlock()
+        if (!spectatorMode) sound.unlock()
         val current = screen ?: return
         current.onActivity()
         if (current.onKey(event)) event.preventDefault()
