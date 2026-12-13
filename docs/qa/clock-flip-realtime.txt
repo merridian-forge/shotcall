@@ -1,0 +1,8 @@
+Shotcall Clock Flip, exact product source e542bf50972468dd8ec01285e3de98fea227bc87.
+Real-time scripted run, local Chrome 158.0.8127.107, 1280 × 720, fresh profile.
+Measured browser JS SHA-256: 7de3c08d9b07511ad9307fe1218368b8f7e4126abf857fd8ae59519db99cac5b.
+
+PASS real-time booth completed: 76.166s measured since options appeared; 44 scripted correct calls; score independently saved before Clock Flip; used played round; reduced motion verified
+PASS real-time unattended return with Clock Flip open: 40.040s since screenshot; no off-loopback requests or JS errors; Chrome 158.0.8127.107
+
+This is an automated browser rehearsal, not a human/physical-booth playtest.
