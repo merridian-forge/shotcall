@@ -20,6 +20,7 @@ class Store(
 ) {
     private val memory = mutableMapOf<String, String>()
     private var onUpdate: ((Leaderboard) -> Unit)? = null
+    private var observeResultRemovals = false
     private var onTournamentUpdate: ((TournamentState) -> Unit)? = null
 
     // Isolate this window's pending scores from other tabs.
@@ -68,7 +69,17 @@ class Store(
         try {
             window.addEventListener("storage", { event: Event ->
                 val storageEvent = event as StorageEvent
-                val key = storageEvent.key ?: return@addEventListener
+                val key = storageEvent.key
+                if (observeResultRemovals && storageEvent.newValue == null &&
+                    (key == null || key == BOARD || key == TOURNAMENT ||
+                        key.startsWith(ENTRY_PREFIX) || key.startsWith(DUEL_PREFIX))
+                ) {
+                    val previous = tournament
+                    loadAll()
+                    if (tournament != previous) onTournamentUpdate?.invoke(tournament)
+                    return@addEventListener
+                }
+                if (key == null) return@addEventListener
                 when {
                     key == BOARD -> reload()
                     key == TOURNAMENT -> reloadTournament()
@@ -142,7 +153,8 @@ class Store(
         onUpdate = callback
     }
 
-    fun subscribeTournament(callback: (TournamentState) -> Unit) {
+    fun subscribeTournament(observeResultRemovals: Boolean = false, callback: (TournamentState) -> Unit) {
+        this.observeResultRemovals = observeResultRemovals
         onTournamentUpdate = callback
     }
 
