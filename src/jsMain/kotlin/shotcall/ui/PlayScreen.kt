@@ -359,13 +359,17 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         val buttons = mutableListOf<HTMLButtonElement>()
         val texts = mutableListOf<HTMLElement>()
         val root = add("aside", "calls player-${player + 1}") {
+            if (players == 2) setAttribute("aria-label", title)
             add("h2", "calls-title", title)
             add("div", "bar decision") { fill = add("div", "fill") }
             keys.forEachIndexed { slot, key ->
                 buttons += button("call", onPress = { press(player, slot) }) {
                     add("kbd", text = key)
-                    if (players == 2) add("span", "duel-row-number", (slot + 1).toString()) {
-                        setAttribute("aria-hidden", "true")
+                    if (players == 2) {
+                        setAttribute("aria-keyshortcuts", key)
+                        add("span", "duel-row-number", (slot + 1).toString()) {
+                            setAttribute("aria-hidden", "true")
+                        }
                     }
                     texts += add("span", "call-text")
                     add("span", "call-mark")
@@ -374,7 +378,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             }
             verdict = add("p", "verdict") { setAttribute("aria-live", "polite") }
         }
-        return Panel(player, root, buttons, texts, fill, verdict, interactive = !demo)
+        return Panel(player, root, buttons, texts, fill, verdict, seat = title.takeIf { players == 2 }, interactive = !demo)
     }
 
     private class ScoreView(private val score: HTMLElement, private val multiplier: HTMLElement) {
@@ -393,6 +397,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         private val texts: List<HTMLElement>,
         private val fill: HTMLElement,
         private val verdict: HTMLElement,
+        private val seat: String?,
         private val interactive: Boolean,
     ) {
         fun offer(calls: List<String>) {
@@ -400,6 +405,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             verdict.textContent = ""
             buttons.forEachIndexed { slot, button ->
                 texts[slot].textContent = calls[slot]
+                if (seat != null) button.setAttribute("aria-label", "$seat: ${calls[slot]}")
                 button.className = "call"
                 button.disabled = !interactive
             }
