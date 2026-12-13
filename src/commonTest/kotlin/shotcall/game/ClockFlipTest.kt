@@ -61,6 +61,22 @@ class ClockFlipTest {
         assertFalse(fallback.possible)
     }
 
+    @Test
+    fun practiceWalksEveryAuthoredCaseInOrderAndEveryLegMatchesMap() {
+        val cards = clockFlipPractice(map, scenarios.reversed())
+        assertEquals(listOf("disarm-right-away", "already-won", "clock-wins-it", "retake-out-of-time"),
+            cards.map { it.scenario.id })
+        assertEquals(listOf(8, 14, 16, 23), cards.map { it.changedSeconds })
+        for (card in cards) {
+            assertNull(card.roundNumber)
+            assertEquals(card.route.seconds, card.routeLegs.sumOf { it.seconds })
+            assertEquals(card.routeNames.zipWithNext(), card.routeLegs.map { it.from to it.to })
+            assertTrue(card.routeLegs.all { it.seconds > 0 })
+        }
+        assertEquals(listOf("already-won"), clockFlipPractice(map, listOf(scenario("already-won"))).map { it.scenario.id })
+        assertTrue(clockFlipPractice(map, emptyList()).isEmpty())
+    }
+
     private fun review(id: String, number: Int, correct: Boolean): RoundReview {
         val s = scenario(id)
         val slot = if (correct) s.best else (s.best + 1) % s.calls.size

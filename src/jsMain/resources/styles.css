@@ -1808,3 +1808,61 @@ body {
     .duel .duel-row-number { display: block; }
   }
 }
+
+/* The optional navigation is after the verdict and never displaces the first decision. */
+.flip-navigation[hidden] { display: none; }
+.flip-navigation {
+  grid-column: 1 / -1;
+}
+.flip-navigation button {
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--relay);
+  border-color: var(--relay);
+}
+.flip-route {
+  border-inline-start: 2px solid var(--us);
+  padding-inline-start: .6rem;
+}
+.flip-route h5 {
+  margin: 0 0 .3em;
+  color: var(--us);
+  font: 700 1.15em / 1.05 var(--display);
+}
+.flip-route-steps {
+  display: grid;
+  gap: .22em;
+  margin: 0;
+  padding-inline-start: 1.5em;
+}
+.flip-route-leg {
+  padding: .18em .3em;
+  background: var(--panel-raised);
+}
+.flip-route-leg strong {
+  margin-inline-start: .6em;
+  color: var(--us);
+  white-space: nowrap;
+}
+.flip-route-objective strong { color: var(--relay); }
+.flip-heading-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .35rem;
+}
+.flip-counter {
+  border-radius: var(--radius);
+  background: var(--floor);
+  color: var(--relay);
+  font: 700 .8em / 1.15 var(--body);
+  letter-spacing: .04em;
+  padding: .18em .43em;
+  white-space: nowrap;
+}
+.clock-flip .flip-detail summary {
+  min-height: 44px;
+  padding: .35em .4em;
+  color: var(--us);
+}
+.flip-detail p { padding: .2em .4em; }
