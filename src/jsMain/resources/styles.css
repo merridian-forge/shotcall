@@ -1585,3 +1585,34 @@ body {
   outline: 3px solid var(--cyan, #68edff);
   outline-offset: 3px;
 }
+
+
+/* Duel needs the same touch exit as solo, without adding a HUD row above the timed calls. */
+.duel .hud {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) auto;
+}
+
+.duel .hud-player:nth-child(3) {
+  justify-content: flex-end;
+}
+
+.duel .duel-quit {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.duel .duel-quit:not(:disabled) {
+  position: relative;
+  z-index: 1;
+  background: var(--panel);
+}
+
+@media (max-width: 600px) {
+  .duel .hud {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .duel .hud-player {
+    gap: 0.35em;
+  }
+}

@@ -33,6 +33,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private var disposed = false
     private var frameRequest: Int? = null
     private var exitTimer: Int? = null
+    private var duelExit: HTMLButtonElement? = null
     private var lastTick = -1
     private var botCallAt = 0L
     private var botSlot = 0
@@ -56,8 +57,15 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
                 timeText = add("span", "hud-time", clock((rules.sessionMs / 1000).toInt()))
                 add("div", "bar") { timeFill = add("div", "fill") }
             }
-            if (players == 2) scoreViews += scoreView("Player 2") else add("div", "hud-side") {
-                if (!demo) button("ghost", onPress = app::showTitle) {
+            if (players == 2) scoreViews += scoreView("Player 2")
+            if (players == 1 || !demo) add("div", "hud-side") {
+                if (players == 2) {
+                    duelExit = button("ghost duel-quit", onPress = app::leaveDuel) {
+                        setAttribute("aria-label", "Quit duel")
+                        add("span", text = "Quit")
+                        add("kbd", text = "Esc")
+                    }
+                } else if (!demo) button("ghost", onPress = app::showTitle) {
                     add("span", text = "Quit")
                     add("kbd", text = "Esc")
                 }
@@ -108,7 +116,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     override fun onKey(event: KeyboardEvent): Boolean {
         if (demo) return false
         if (event.code == "Escape") {
-            app.showTitle()
+            if (players == 2) app.leaveDuel() else app.showTitle()
             return true
         }
         if (event.repeat) return false
@@ -259,6 +267,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         timeText.textContent = clock(0)
         timeFill.style.width = "0%"
         panels.forEach { it.close() }
+        duelExit?.disabled = true
         if (demo) {
             app.showTitle()
             return

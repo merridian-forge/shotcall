@@ -35,7 +35,7 @@ class TitleScreen(private val app: App) : Screen {
                     add("kbd", text = "Enter")
                 }
                 button("ghost title-coach", "Try Clock Flip", onPress = app::showCoach)
-                button("secondary", onPress = { app.play(2) }) {
+                button("secondary title-duel", onPress = { app.play(2) }) {
                     add("span", text = "Duel, two players")
                     add("kbd", text = "D")
                 }
