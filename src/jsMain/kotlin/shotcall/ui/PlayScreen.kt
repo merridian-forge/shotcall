@@ -103,7 +103,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         }
     }
 
-    private val mapView = MapView(canvas, app.map, app.reducedMotion)
+    private val mapView = MapView(canvas, app.map, app.reducedMotion, compactTimedLabels = !demo)
 
     /** Time of the frame being drawn, and of the frame the right call started to play out on the map. */
     private var frameTime = 0.0

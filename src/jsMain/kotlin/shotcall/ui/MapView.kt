@@ -49,12 +49,20 @@ private const val WALK_MS = 900.0
 private const val HOLD_MS = 450.0
 
 /** Draws one situation on a canvas: the floor plan of the map, both teams and the relay. */
-class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, private val reducedMotion: Boolean) {
+class MapView(
+    private val canvas: HTMLCanvasElement,
+    private val map: GameMap,
+    private val reducedMotion: Boolean,
+    private val compactTimedLabels: Boolean = false,
+) {
     private val context = canvas.getContext("2d") as CanvasRenderingContext2D
     private val plan = FloorPlan(map)
     private var width = 0.0
     private var height = 0.0
     private var ratio = 1.0
+    private var compactKey = ""
+    private var compactLabels = emptyList<CompactLabel>()
+    private var compactObjective: RelayLabel? = null
 
     /**
      * Draws [scenario] at animation time [timeMs]. Safe to call every frame.
@@ -66,8 +74,12 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         plan.paint(context, width, height, ratio)
         ambience(timeMs)
         if (scenario != null) map.zones.forEach { presence(scenario, it) }
-        map.zones.forEach(::name)
-        walkingTimes()
+        if (useCompactLabels) {
+            paintCompactLabels(scenario)
+        } else {
+            map.zones.forEach(::name)
+            walkingTimes()
+        }
         if (scenario != null) {
             relay(scenario, timeMs)
             if (playedMs != null) scenario.play.filter { it.holds }.forEach { hold(it, playedMs) }
@@ -117,6 +129,130 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
             context.fillStyle = Ink.TEXT
             context.fillText(label, x, y + size * 0.05)
         }
+    }
+
+    private data class CompactLabel(
+        val text: String,
+        val colour: String,
+        val x: Double,
+        val y: Double,
+        val halfWidth: Double,
+        val halfHeight: Double,
+        val badge: Boolean,
+        val anchorX: Double = x,
+        val anchorY: Double = y,
+    )
+
+    /** Keep every room and corridor value on-screen without reducing the 10 px label size. */
+    private val useCompactLabels get() = compactTimedLabels && width in 180.0..360.0 && height in 60.0..165.0
+
+    private data class RelayLabel(val text: String, val x: Double, val y: Double, val textWidth: Double)
+
+    private fun compactRelayLabel(text: String, markerX: Double, markerY: Double, size: Double): RelayLabel {
+        context.save()
+        context.font = "700 10px 'Barlow Condensed', 'Arial Narrow', sans-serif"
+        val textWidth = context.measureText(text).width
+        context.restore()
+        val onRight = markerX + size * 1.5
+        val onLeft = markerX - size * 1.5 - textWidth
+        val x = (if (onRight + textWidth < width - 2) onRight else onLeft)
+            .coerceIn(1.0, (width - textWidth - 1).coerceAtLeast(1.0))
+        return RelayLabel(text, x, markerY.coerceIn(6.0, height - 6.0), textWidth)
+    }
+
+    private fun paintCompactLabels(scenario: Scenario?) {
+        context.save()
+        context.font = "600 10px 'Barlow Condensed', 'Arial Narrow', sans-serif"
+        context.textAlign = CanvasTextAlign.CENTER
+        context.textBaseline = CanvasTextBaseline.MIDDLE
+        val objective = scenario?.relay
+        val key = "$width $height ${context.measureText("CONTROL ROOM 9 s").width} ${objective?.state} ${objective?.zone}"
+        if (key != compactKey) {
+            compactKey = key
+            compactObjective = null
+            val wanted = mutableListOf<CompactLabel>()
+            fun add(text: String, colour: String, x: Double, y: Double, badge: Boolean) {
+                val half = context.measureText(text).width * 0.5
+                wanted += CompactLabel(text, colour, if (badge) x else x + half, y,
+                    half + if (badge) 3.2 else 1.1, if (badge) 6.5 else 5.0, badge)
+            }
+            map.zones.forEach { zone ->
+                add(zone.name.uppercase(), if (zone.id in map.pads) Ink.RELAY else Ink.LABEL,
+                    px(zone.x - zone.w / 2), py(zone.y - zone.h / 2) - unit * (WALL_RISE + 0.014) - 5, false)
+            }
+            for (path in map.paths) {
+                val from = map.zone(path.from) ?: continue
+                val to = map.zone(path.to) ?: continue
+                val (x, y) = openMiddle(from, to)
+                add("${path.seconds} s", Ink.TEXT, x, y, true)
+            }
+            val placed = mutableListOf<CompactLabel>()
+            val zone = objective?.zone?.let(map::zone)
+            if (zone != null && objective.state != RelayState.CARRIED) {
+                val armed = objective.state == RelayState.ARMED
+                val size = unit * 0.026
+                val markerX = px(zone.x)
+                val markerY = py(zone.y - zone.h / 2) + size * if (armed) 1.7 else 1.6
+                val tag = compactRelayLabel(if (armed) "ARMED" else "RELAY", markerX, markerY, size)
+                compactObjective = tag
+                val markerRadius = size * (if (armed) 3.0 else 1.0) + 1
+                placed += CompactLabel("", "", markerX, markerY, markerRadius, markerRadius, false)
+                placed += CompactLabel("", "", tag.x + tag.textWidth / 2, tag.y, tag.textWidth / 2 + 1, 5.2, false)
+            }
+            val firstVisible = placed.size
+            val offsets = intArrayOf(0, -4, 4, -8, 8, -12, 12, -16, 16)
+            for (label in wanted) {
+                var best: CompactLabel? = null
+                var bestCost = Double.POSITIVE_INFINITY
+                for (dx in offsets) for (dy in offsets) {
+                    val marginX = min(label.halfWidth + 1, width / 2)
+                    val marginY = min(label.halfHeight + 1, height / 2)
+                    val x = (label.x + dx).coerceIn(marginX, width - marginX)
+                    val y = (label.y + dy).coerceIn(marginY, height - marginY)
+                    var collision = 0.0
+                    for (other in placed) {
+                        val overlapX = (label.halfWidth + other.halfWidth + 0.5 - kotlin.math.abs(x - other.x)).coerceAtLeast(0.0)
+                        val overlapY = (label.halfHeight + other.halfHeight + 0.5 - kotlin.math.abs(y - other.y)).coerceAtLeast(0.0)
+                        collision += overlapX * overlapY
+                    }
+                    val cost = collision * 35 + (x - label.x) * (x - label.x) + 1.2 * (y - label.y) * (y - label.y)
+                    if (cost < bestCost) {
+                        bestCost = cost
+                        best = label.copy(x = x, y = y)
+                    }
+                }
+                best?.let(placed::add)
+            }
+            compactLabels = placed.drop(firstVisible)
+        }
+        // Preserve the corridor anchor when the compact layout nudges a travel value.
+        context.strokeStyle = "rgba(185, 201, 216, 0.62)"
+        context.lineWidth = 1.0
+        for (label in compactLabels) {
+            if (!label.badge || hypot(label.x - label.anchorX, label.y - label.anchorY) <= 5.0) continue
+            context.beginPath()
+            context.moveTo(label.anchorX, label.anchorY)
+            context.lineTo(label.x, label.y)
+            context.stroke()
+        }
+        for (label in compactLabels) {
+            if (label.badge) {
+                rounded(label.x - label.halfWidth, label.y - label.halfHeight,
+                    label.halfWidth * 2, label.halfHeight * 2, 3.0)
+                context.fillStyle = Ink.FLOOR
+                context.fill()
+                context.lineWidth = 1.0
+                context.strokeStyle = "rgba(143, 160, 179, 0.28)"
+                context.stroke()
+            } else {
+                context.strokeStyle = Ink.FLOOR
+                context.lineWidth = 2.0
+                context.strokeText(label.text, label.x, label.y)
+            }
+            context.fillStyle = label.colour
+            context.fillText(label.text, label.x, label.y)
+        }
+        context.restore()
     }
 
     /** Middle of the part of a corridor that is not covered by the two zones it joins. */
@@ -248,7 +384,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
             RelayState.DROPPED -> {
                 val y = py(zone.y - zone.h / 2) + size * 1.6
                 hexagon(px(zone.x), y, size, filled = true)
-                tag("RELAY", px(zone.x) + size * 1.5, y)
+                relayTag("RELAY", px(zone.x), y, size)
             }
             RelayState.ARMED -> {
                 val x = px(zone.x)
@@ -265,7 +401,7 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
                 }
                 context.globalAlpha = 1.0
                 hexagon(x, y, size, filled = true)
-                tag("ARMED", x + size * 1.5, y)
+                relayTag("ARMED", x, y, size)
             }
         }
     }
@@ -508,6 +644,13 @@ class MapView(private val canvas: HTMLCanvasElement, private val map: GameMap, p
         context.lineWidth = 2.0
         context.strokeStyle = Ink.OUTLINE
         context.stroke()
+    }
+
+    private fun relayTag(text: String, x: Double, y: Double, size: Double) {
+        if (useCompactLabels) {
+            val label = compactObjective ?: compactRelayLabel(text, x, y, size)
+            tag(text, label.x, label.y)
+        } else tag(text, x + size * 1.5, y)
     }
 
     private fun tag(text: String, x: Double, y: Double) {
