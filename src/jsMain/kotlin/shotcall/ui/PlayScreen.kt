@@ -364,6 +364,9 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             keys.forEachIndexed { slot, key ->
                 buttons += button("call", onPress = { press(player, slot) }) {
                     add("kbd", text = key)
+                    if (players == 2) add("span", "duel-row-number", (slot + 1).toString()) {
+                        setAttribute("aria-hidden", "true")
+                    }
                     texts += add("span", "call-text")
                     add("span", "call-mark")
                     disabled = true

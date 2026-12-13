@@ -1616,3 +1616,105 @@ body {
     gap: 0.35em;
   }
 }
+
+.duel-row-number { display: none; }
+
+/* Two seats share the same ordered options. A narrow touch display only needs
+   one visible copy of each full call; the right seat retains its accessible label. */
+@supports (grid-template-rows: subgrid) {
+  @media (max-width: 480px) and (orientation: portrait), (max-width: 920px) and (max-height: 500px) and (orientation: landscape) {
+    .play.duel { --gap: 6px; }
+
+    .duel .stage {
+      grid-template-columns: minmax(0, 1fr) 64px;
+      grid-template-rows: auto auto auto repeat(3, minmax(44px, auto)) auto;
+    }
+
+    .duel .map-frame { grid-row: 1; }
+    .duel .calls {
+      display: grid;
+      grid-row: 2 / span 6;
+      grid-template-rows: subgrid;
+    }
+    .duel .player-1 { grid-column: 1; }
+    .duel .player-2 { grid-column: 2; }
+    .duel .calls-title { font-size: 0.94em; white-space: nowrap; }
+    .duel .player-2 .calls-title::after { display: none; }
+    .duel .call {
+      grid-template-columns: 1em minmax(0, 1fr) auto;
+      gap: 0.3em;
+      min-height: 44px;
+      max-height: none;
+      padding: 0.2em 0.45em;
+    }
+
+    .duel .duel-row-number {
+      display: block;
+      color: var(--muted);
+      align-self: center;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .duel .player-2 .call {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .duel .player-2 .call-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .duel .verdict {
+      font-size: 1em;
+    }
+  }
+  @media (max-width: 480px) and (max-height: 699px) and (orientation: portrait) {
+    .play.duel { --gap: 5px; }
+  }
+
+  @media (max-width: 920px) and (max-height: 500px) and (orientation: landscape) {
+    .play.duel {
+      display: grid;
+      flex: none;
+      min-height: 0;
+      height: 100dvh;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr) 64px;
+      grid-template-rows: auto auto auto repeat(3, minmax(44px, auto)) minmax(0, 1fr);
+    }
+
+    .duel .hud {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      padding: 0.15em 0.65em;
+    }
+    .duel .stage { display: contents; }
+    .duel .brief { grid-column: 1; grid-row: 2 / 5; min-height: 0; }
+    .duel .prompt { font-size: clamp(17px, 3.75vmin, 25px); }
+    .duel .map-frame { grid-column: 1; grid-row: 5 / 8; aspect-ratio: auto; }
+    .duel .calls { grid-row: 2 / span 6; }
+    .duel .player-1 { grid-column: 2; }
+    .duel .player-2 { grid-column: 3; }
+    .duel .duel-row-number { display: none; }
+    .duel .call { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .duel .legend {
+      gap: 0.15em 0.55em;
+      justify-content: center;
+      padding: 0.25em 0.35em;
+      line-height: 1.1;
+    }
+    .duel .legend-rules { margin-left: 0; }
+    .duel .why:empty { display: none; }
+  }
+
+
+  @media (max-width: 920px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+    .duel .call kbd { display: none; }
+    .duel .duel-row-number { display: block; }
+  }
+}
