@@ -33,6 +33,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private var disposed = false
     private var frameRequest: Int? = null
     private var exitTimer: Int? = null
+    private var duelExit: HTMLButtonElement? = null
     private var lastTick = -1
     private var botCallAt = 0L
     private var botSlot = 0
@@ -56,8 +57,15 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
                 timeText = add("span", "hud-time", clock((rules.sessionMs / 1000).toInt()))
                 add("div", "bar") { timeFill = add("div", "fill") }
             }
-            if (players == 2) scoreViews += scoreView("Player 2") else add("div", "hud-side") {
-                if (!demo) button("ghost", onPress = app::showTitle) {
+            if (players == 2) scoreViews += scoreView("Player 2")
+            if (players == 1 || !demo) add("div", "hud-side") {
+                if (players == 2) {
+                    duelExit = button("ghost duel-quit", onPress = app::leaveDuel) {
+                        setAttribute("aria-label", "Quit duel")
+                        add("span", text = "Quit")
+                        add("kbd", text = "Esc")
+                    }
+                } else if (!demo) button("ghost", onPress = app::showTitle) {
                     add("span", text = "Quit")
                     add("kbd", text = "Esc")
                 }
@@ -108,7 +116,9 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     override fun onKey(event: KeyboardEvent): Boolean {
         if (demo) return false
         if (event.code == "Escape") {
-            app.showTitle()
+            // The final overlay is already a completed duel; let its result and record open.
+            if (players == 2 && session?.finished == true) return true
+            if (players == 2) app.leaveDuel() else app.showTitle()
             return true
         }
         if (event.repeat) return false
@@ -259,6 +269,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         timeText.textContent = clock(0)
         timeFill.style.width = "0%"
         panels.forEach { it.close() }
+        duelExit?.disabled = true
         if (demo) {
             app.showTitle()
             return
@@ -348,11 +359,18 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         val buttons = mutableListOf<HTMLButtonElement>()
         val texts = mutableListOf<HTMLElement>()
         val root = add("aside", "calls player-${player + 1}") {
+            if (players == 2) setAttribute("aria-label", title)
             add("h2", "calls-title", title)
             add("div", "bar decision") { fill = add("div", "fill") }
             keys.forEachIndexed { slot, key ->
                 buttons += button("call", onPress = { press(player, slot) }) {
                     add("kbd", text = key)
+                    if (players == 2) {
+                        setAttribute("aria-keyshortcuts", key)
+                        add("span", "duel-row-number", (slot + 1).toString()) {
+                            setAttribute("aria-hidden", "true")
+                        }
+                    }
                     texts += add("span", "call-text")
                     add("span", "call-mark")
                     disabled = true
@@ -360,7 +378,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             }
             verdict = add("p", "verdict") { setAttribute("aria-live", "polite") }
         }
-        return Panel(player, root, buttons, texts, fill, verdict, interactive = !demo)
+        return Panel(player, root, buttons, texts, fill, verdict, seat = title.takeIf { players == 2 }, interactive = !demo)
     }
 
     private class ScoreView(private val score: HTMLElement, private val multiplier: HTMLElement) {
@@ -379,6 +397,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         private val texts: List<HTMLElement>,
         private val fill: HTMLElement,
         private val verdict: HTMLElement,
+        private val seat: String?,
         private val interactive: Boolean,
     ) {
         fun offer(calls: List<String>) {
@@ -386,6 +405,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             verdict.textContent = ""
             buttons.forEachIndexed { slot, button ->
                 texts[slot].textContent = calls[slot]
+                if (seat != null) button.setAttribute("aria-label", "$seat: ${calls[slot]}")
                 button.className = "call"
                 button.disabled = !interactive
             }

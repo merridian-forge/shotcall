@@ -83,6 +83,11 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
         coach.focus()
     }
 
+    fun leaveDuel() {
+        showTitle()
+        (root.querySelector(".title-duel") as? HTMLElement)?.focus()
+    }
+
     fun leaveCoach() {
         showTitle()
         (root.querySelector(".title-coach") as? HTMLElement)?.focus()
