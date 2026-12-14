@@ -18,6 +18,8 @@ import shotcall.model.Economy
 import shotcall.model.RelayState
 import shotcall.model.Scenario
 import shotcall.model.Side
+import shotcall.model.corridorMapText
+import shotcall.model.tacticalMapText
 
 /** One run, for one or two players. With [demo] the game plays by itself until somebody touches it. */
 class PlayScreen(private val app: App, private val players: Int, private val demo: Boolean) : Screen {
@@ -46,6 +48,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private lateinit var prompt: HTMLElement
     private lateinit var why: HTMLElement
     private lateinit var canvas: HTMLCanvasElement
+    private var mapFacts: HTMLElement? = null
     private lateinit var overlay: HTMLElement
     private lateinit var overlayFigure: HTMLElement
     private lateinit var overlayText: HTMLElement
@@ -81,8 +84,25 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             add("div", "map-frame") {
                 canvas = add("canvas", "map") {
                     setAttribute("role", "img")
-                    setAttribute("aria-label", "Map of the round")
+                    if (demo) {
+                        setAttribute("aria-hidden", "true")
+                    } else {
+                        setAttribute("aria-label", "Tactical map")
+                        setAttribute("aria-describedby", "tactical-map-facts tactical-map-corridors")
+                    }
                 } as HTMLCanvasElement
+                if (!demo) {
+                    // A hidden element referenced by aria-describedby supplies the image description
+                    // without an extra tab stop, duplicate text node or live announcement.
+                    mapFacts = add("p", text = "Waiting for the round.") {
+                        id = "tactical-map-facts"
+                        setAttribute("hidden", "")
+                    }
+                    add("p", text = app.map.corridorMapText()) {
+                        id = "tactical-map-corridors"
+                        setAttribute("hidden", "")
+                    }
+                }
                 add("ul", "legend") {
                     add("li", "legend-us", "Your team")
                     add("li", "legend-them", "Opponents")
@@ -318,6 +338,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     private fun brief(s: Scenario) {
+        mapFacts?.textContent = app.map.tacticalMapText(s)
         facts.clear()
         facts.add("span", "badge " + if (s.side == Side.ATTACK) "attack" else "defense", if (s.side == Side.ATTACK) "You attack" else "You defend")
         val armed = s.relay.state == RelayState.ARMED
