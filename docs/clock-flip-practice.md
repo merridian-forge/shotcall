@@ -2,8 +2,10 @@
 
 From the normal game home page, choose **Try Clock Flip**. The first decision remains the
 same: the Coolant room to South pad takes 3 seconds, the disarm takes 7, and changing
-12 seconds to 8 flips the best call. After a response, the timeline, arithmetic and clearly
-labeled route show why. **Next situation** is optional; the normal Solo and Duel launch paths
+12 seconds to 8 flips the best call. After a response, two tracks compare the same
+route against both deadlines on one scale: 2 seconds left originally, 2 seconds
+short after the change. The margins are stated in text, not just color. Arithmetic
+and labeled route steps give the source of the comparison. **Next situation** is optional; the normal Solo and Duel launch paths
 do not require practice.
 
 The preview visits four independently authored cases in a stable order:
@@ -26,3 +28,7 @@ and preserves the normal booth hand-off. On short screens you may need to scroll
 post-answer route and additional situations; the initial choices and first proof are visible
 in the tested 320×568 portrait frame. This is scripted browser evidence, not a human learning study,
 physical handset proof, or a claim that the densest in-game landscape map has been redesigned.
+
+To verify the four exact comparisons and their reveal/keyboard behavior, run
+`scripts/check-clock-comparison.js` in Chromium against the production build.
+It also checks compact portrait, compact landscape, desktop, replay, storage and overflow.
