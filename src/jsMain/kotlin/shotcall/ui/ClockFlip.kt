@@ -87,23 +87,9 @@ private fun HTMLElement.renderClockCard(
                 result.add("p", text = "Best call now: ${card.bestCall}")
                 result.add("p", "flip-budget",
                     "${card.route.seconds} s travel + ${card.actionSeconds} s to ${card.objective} = ${card.requiredSeconds} s needed")
-                val scale = maxOf(card.requiredSeconds, card.changedSeconds) + 2
-                result.add("div", "flip-track") {
-                    setAttribute("aria-hidden", "true")
-                    fun percent(seconds: Int) = "${100.0 * seconds / scale}%"
-                    add("span", "flip-travel") { style.width = percent(card.route.seconds) }
-                    add("span", "flip-action") {
-                        style.left = percent(card.route.seconds)
-                        style.width = percent(card.actionSeconds)
-                    }
-                    add("span", "flip-deadline") { style.left = percent(card.changedSeconds) }
-                }
-                result.add("p", "hint", "White mark: changed clock. Travel: cyan. Objective: amber.")
+                result.compareClocks(card)
                 if (standalone) result.routeSteps(card)
                 else result.add("p", text = card.routeNames.joinToString(" → "))
-                val margin = card.changedSeconds - card.requiredSeconds
-                result.add("p", text = if (margin > 0) "$margin s left after the objective in an uncontested run."
-                    else "${-margin} s short even without opposition.")
                 if (standalone) {
                     result.add("details", "flip-detail") {
                         add("summary", text = "Why the call changes")
@@ -124,6 +110,40 @@ private fun HTMLElement.renderClockCard(
         }
     }
     if (focus) heading.focus()
+}
+
+/** Same journey and scale, two deadlines. The text states the comparison without color. */
+private fun HTMLElement.compareClocks(card: ClockFlip) {
+    val scale = maxOf(card.requiredSeconds, card.scenario.clock, card.changedSeconds) + 2
+    fun percent(seconds: Int) = "${100.0 * seconds / scale}%"
+    add("div", "flip-comparison") {
+        setAttribute("role", "group")
+        setAttribute("aria-label", "Same route, two deadlines")
+        val deadlines = listOf("Original clock" to card.scenario.clock, "Changed clock" to card.changedSeconds)
+        for ((label, seconds) in deadlines) {
+            val margin = seconds - card.requiredSeconds
+            add("div", "flip-clock-row") {
+                add("div", "flip-clock-label") {
+                    add("span", text = "$label · $seconds s")
+                    add("strong", if (margin > 0) "flip-right" else "flip-rethink", when {
+                        margin > 0 -> "$margin s left"
+                        margin < 0 -> "${-margin} s short"
+                        else -> "No time left"
+                    })
+                }
+                add("div", "flip-track") {
+                    setAttribute("aria-hidden", "true")
+                    add("span", "flip-travel") { style.width = percent(card.route.seconds) }
+                    add("span", "flip-action") {
+                        style.left = percent(card.route.seconds)
+                        style.width = percent(card.actionSeconds)
+                    }
+                    add("span", "flip-deadline") { style.left = percent(seconds) }
+                }
+            }
+        }
+        add("p", "hint", "White marks: deadlines. Cyan: travel. Amber: objective. No opposition assumed.")
+    }
 }
 
 private fun HTMLElement.routeSteps(card: ClockFlip) {

@@ -22,8 +22,9 @@ async (page) => {
     await summary.focus();
     await page.keyboard.press('Enter');
     let body = await panel.innerText();
-    expect(/From your run|Training round/.test(body) && /Original clock.*Changed clock/s.test(body), body);
+    expect(/From your run|Training round/i.test(body) && /Original clock.*Changed clock/is.test(body), body);
     expect(!body.includes(' s needed'), 'No answer leaked before the choice');
+    expect(await panel.locator('.flip-comparison').count() === 0, 'No comparison leaked before the choice');
     const buttons = panel.getByRole('button');
     expect(await buttons.count() === 2, 'two native choice buttons');
     await page.keyboard.press('Tab');
@@ -31,6 +32,9 @@ async (page) => {
     body = await panel.innerText();
     expect(/Good call|Reconsider the clock/.test(body), body);
     expect(/\d+ s travel \+ \d+ s to (arm|disarm) = \d+ s needed/.test(body), body);
+    const results = await panel.locator('.flip-clock-row').allTextContents();
+    expect(results.length === 2 && /Original clock.*(left|short)/.test(results[0]) &&
+      /Changed clock.*(left|short)/.test(results[1]), 'Completed run compares both deadlines');
     expect(await buttons.first().getAttribute('aria-pressed') === 'true', 'keyboard choice announced');
     await buttons.last().click();
     expect(await buttons.last().getAttribute('aria-pressed') === 'true', 'pointer choice announced');

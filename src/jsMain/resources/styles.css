@@ -1592,6 +1592,21 @@ body {
 .flip-right { color: var(--good); }
 .flip-rethink { color: var(--relay); }
 .flip-budget { color: var(--ink); font-weight: 700; }
+.flip-comparison {
+  display: grid;
+  min-width: 0;
+  gap: .45rem;
+}
+.flip-clock-row { display: grid; min-width: 0; gap: .2rem; }
+.flip-clock-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .12rem .45rem;
+  font-size: .9em;
+}
+.flip-clock-label strong { white-space: nowrap; }
 .flip-track {
   position: relative;
   height: .7rem;
