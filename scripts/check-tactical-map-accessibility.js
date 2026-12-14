@@ -54,4 +54,4 @@ async (page) => {
     console.log(`${mode} ${width}×${height}: native AX description, live update, unchanged input and debrief`);
   }
   expect(errors.length === 0, errors.join('; '));
-};
+}
