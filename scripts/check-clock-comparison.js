@@ -17,7 +17,7 @@ async page => {
     await page.setViewportSize({ width, height });
     await page.reload();
     const before = await storage();
-    await page.getByRole('button', { name: 'Try Clock Flip' }).click();
+    await page.getByRole('button', { name: 'Try one free call' }).click();
     const panel = page.locator('main.coach .clock-flip');
     const proof = panel.locator('.flip-comparison');
     for (const [i, card] of cards.entries()) {

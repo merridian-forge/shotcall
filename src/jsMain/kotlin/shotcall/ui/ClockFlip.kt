@@ -12,7 +12,7 @@ internal fun HTMLElement.clockFlip(app: App, rounds: List<RoundReview>, standalo
         else listOfNotNull(chooseClockFlip(app.map, app.scenarios, rounds))
     if (cards.isEmpty()) return
     add(if (standalone) "section" else "details", "clock-flip") {
-        if (standalone) setAttribute("aria-label", "Try Clock Flip practice")
+        if (standalone) setAttribute("aria-label", "Free call practice")
         else add("summary") {
             add("span", "flip-title", "Clock Flip")
             add("span", "flip-subtitle", "One fact changes")
@@ -67,7 +67,7 @@ private fun HTMLElement.renderClockCard(
         }
         val question = add("div", "flip-question") {
             if (standalone) add("p", "flip-clue",
-                "Map: walk ${card.route.seconds} s · ${card.objective} ${card.actionSeconds} s")
+                "${card.changedSeconds} s left · walk ${card.route.seconds} s + ${card.objective} ${card.actionSeconds} s")
             else add("p", "hint", "Same positions. New clock. Which call works now? No effect on your score.")
         }
         val choices = question.add("div", "flip-choices") {
