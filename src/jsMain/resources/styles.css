@@ -1657,6 +1657,10 @@ body {
   white-space: nowrap;
 }
 .title-actions .title-coach:hover { background: #303020; }
+@media (max-width: 480px) {
+  /* Keep the descriptive label beside Play solo on the narrow first screen. */
+  .title-actions .title-coach { padding-inline: 0.4em; }
+}
 .coach {
   display: grid;
   align-content: start;

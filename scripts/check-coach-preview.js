@@ -4,7 +4,7 @@ async (page) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.install();
   await page.reload();
-  const opener = page.getByRole('button', { name: 'Try Clock Flip' });
+  const opener = page.getByRole('button', { name: 'Try one free call' });
   const button = await opener.boundingBox();
   expect(button && button.y + button.height <= 568 && button.height >= 44, 'practice is reachable above the fold');
   const storage = () => page.evaluate(() => JSON.stringify(localStorage));
@@ -16,7 +16,7 @@ async (page) => {
   expect(await coach.getByRole('heading', { name: 'Clock Flip' }).evaluate(el => el === document.activeElement), 'heading focus');
   const options = panel.getByRole('button');
   expect(await options.count() === 2, 'two native choices');
-  expect((await panel.innerText()).includes('Map: walk 3 s · disarm 7 s'), 'reasoning evidence visible before choosing');
+  expect((await panel.innerText()).includes('8 s left · walk 3 s + disarm 7 s'), 'reasoning evidence visible before choosing');
   expect(!(await panel.innerText()).includes('s needed'), 'answer not revealed yet');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
