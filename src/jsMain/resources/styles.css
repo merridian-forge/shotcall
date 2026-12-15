@@ -1881,3 +1881,26 @@ body {
   color: var(--us);
 }
 .flip-detail p { padding: .2em .4em; }
+
+/* A short landscape solo screen needs its own layout, just like the two-seat duel.
+   Keep the briefing, map, all three choices and feedback in view at the same time. */
+@media (max-width: 920px) and (max-height: 500px) and (orientation: landscape) {
+  .play:not(.duel) {
+    --gap: 6px;
+    flex: none;
+    min-height: 0;
+    height: 100dvh;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .play:not(.duel) .hud { grid-column: 1 / -1; grid-row: 1; padding: .15em .65em; }
+  .play:not(.duel) .brief { grid-column: 1; grid-row: 2; min-height: 0; }
+  .play:not(.duel) .prompt { font-size: clamp(17px, 3.75vmin, 25px); }
+  .play:not(.duel) .stage { display: contents; }
+  .play:not(.duel) .map-frame { grid-column: 1; grid-row: 3; aspect-ratio: auto; }
+  .play:not(.duel) .calls { grid-column: 2; grid-row: 2 / span 2; min-height: 0; }
+  .play:not(.duel) .call { flex: 1; min-height: 44px; max-height: none; padding: .3em .65em; gap: .4em; }
+  .play:not(.duel) .legend { gap: .15em .55em; justify-content: center; padding: .25em .35em; line-height: 1.1; }
+  .play:not(.duel) .legend-rules { margin-left: 0; }
+  .play:not(.duel) .why:empty { display: none; }
+}
