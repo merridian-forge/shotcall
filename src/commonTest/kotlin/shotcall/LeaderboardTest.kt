@@ -2,6 +2,7 @@ package shotcall
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import shotcall.game.Entry
 import shotcall.game.Leaderboard
@@ -18,6 +19,26 @@ class LeaderboardTest {
         assertEquals(2, board.rankOf(900))
         assertEquals(4, board.rankOf(500))
         assertEquals(4, board.rankOf(10))
+    }
+
+    @Test
+    fun ranksOnlySavedIdsInActualBoardOrderAndDateWindow() {
+        val firstTie = entry("ONE", 500, at = 100).copy(id = "first")
+        val secondTie = entry("TWO", 500, at = 200).copy(id = "second")
+        val board = Leaderboard.of(listOf(secondTie, firstTie, entry("TOP", 900, 200).copy(id = "top")))
+        assertEquals(2, board.rankOfSavedRun("first"))
+        assertEquals(3, board.rankOfSavedRun("second"))
+        assertEquals(2, board.between(200, 201).rankOfSavedRun("second"))
+        assertNull(board.between(200, 201).rankOfSavedRun("first"))
+        assertNull(board.rankOfSavedRun("unsigned"))
+        assertNull(board.rankOfSavedRun(""))
+    }
+
+    @Test
+    fun aSavedRunOutsideCapacityHasNoDisplayedRank() {
+        val outside = entry("OUT", 1).copy(id = "outside")
+        val higher = List(Leaderboard.CAPACITY) { entry("IN", it + 2).copy(id = "inside-$it") }
+        assertNull(Leaderboard.of(higher + outside).rankOfSavedRun(outside.id))
     }
 
     @Test

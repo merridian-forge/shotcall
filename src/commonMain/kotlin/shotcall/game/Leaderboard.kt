@@ -47,6 +47,13 @@ class Leaderboard private constructor(val entries: List<Entry>) {
     /** Rank a score would take on this board, starting at 1. */
     fun rankOf(score: Int): Int = entries.count { it.score >= score } + 1
 
+    /** The displayed position of one recorded run, using exactly the board's sorted order. */
+    fun rankOfSavedRun(id: String): Int? {
+        if (id.isEmpty()) return null
+        val index = entries.indexOfFirst { it.id == id }
+        return if (index >= 0) index + 1 else null
+    }
+
     fun encode(): String = json.encodeToString(ListSerializer(Entry.serializer()), entries)
 
     companion object {

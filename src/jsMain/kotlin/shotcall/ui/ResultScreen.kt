@@ -63,22 +63,22 @@ private fun HTMLElement.phoneHandoff() {
 
 private fun PlayerScore.rightCalls(): String = "$correct of $answered"
 
-/** End of a solo run: the score, where it ranks today, and a three-character tag for the board. */
+/** End of a solo run: offer a signature, then show a rank only for a saved run. */
 class ResultScreen(private val app: App, private val score: PlayerScore, rounds: List<RoundReview>?) : Screen {
     // At a booth, once the next visitor sees the title, a reload must not revive the last unsigned score.
-    private val idle = IdleExit(app) { if (!saved) app.store.pendingScore = null }
-    private val today = app.today().let { (from, until) -> app.store.board.between(from, until) }
+    private val idle = IdleExit(app) { if (!finished) app.store.pendingScore = null }
     private val showPhone = app.publishesStandLive && rounds != null
     private var tag = ""
-    private var saved = false
+    private var finished = false
     private lateinit var slots: List<HTMLElement>
     private lateinit var body: HTMLElement
     private lateinit var outcomeHeading: HTMLElement
+    private lateinit var resultStatus: HTMLElement
     private var saveNotice: HTMLElement? = null
 
     override val element: HTMLElement = el("main", "result") {
         add("section", "result-summary") {
-            add("p", "eyebrow", if (score.score > 0) "Run complete, number ${today.rankOf(score.score)} today" else "Run complete")
+            resultStatus = add("p", "eyebrow", "Run complete · Not saved yet")
             outcomeHeading = add("h1", "result-score", score.score.grouped()) {
                 tabIndex = -1
                 setAttribute("aria-label", "Solo result: ${score.score.grouped()} points")
@@ -91,7 +91,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
         }
         body = add("section", "result-body")
         if (rounds == null) {
-            add("p", "hint", "This score was recovered after reload. Call-by-call review is unavailable.")
+            add("p", "hint", "This result was recovered after reload. Call-by-call review is unavailable.")
         } else {
             clockFlip(app, rounds)
             roundReview(rounds)
@@ -111,9 +111,9 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
         // A focused button handles Enter by itself; acting here as well would do the thing twice.
         if (enter && window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY", "A")) return false
         when {
-            saved && enter -> app.play(1)
-            saved && event.code == "Escape" -> app.showTitle()
-            saved -> return false
+            finished && enter -> app.play(1)
+            finished && event.code == "Escape" -> app.showTitle()
+            finished -> return false
             enter -> save()
             event.code == "Escape" -> board(null)
             event.code == "Backspace" -> type(tag.dropLast(1))
@@ -171,7 +171,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
     }
 
     private fun save() {
-        if (saved || tag.isEmpty()) return
+        if (finished || tag.isEmpty()) return
         val entry = Entry(PlayerTag.final(tag), score.score, score.correct, score.answered, score.bestStreak, app.epochNow(), score.id)
         val committed = app.store.record(entry)
         if (committed == null) {
@@ -182,15 +182,24 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
     }
 
     private fun board(mine: Entry?) {
-        saved = true
+        finished = true
         app.store.pendingScore = null
-        val board = app.today().let { (from, until) -> app.store.board.between(from, until) }
+        val board = app.today().let { (from, until) -> app.store.soloBoardSnapshot().between(from, until) }
+        val rank = mine?.let { board.rankOfSavedRun(it.id) }
+        val outcome = when {
+            rank != null -> "Score saved · Number $rank today"
+            mine != null -> "Score saved · Not on today's ranked board"
+            score.score <= 0 -> "Run complete · No score to save"
+            else -> "Run complete · Score not saved"
+        }
+        resultStatus.textContent = outcome
         body.clear()
         val boardHeading = body.add("h2", text = "Today's board") {
             tabIndex = -1
-            if (mine != null) setAttribute("aria-label", "Score saved. Today's board.")
+            setAttribute("aria-label", "$outcome. Today's board.")
         }
-        body.scoreList(board, ROWS, highlight = mine, empty = "Nobody has scored today. The top spot is free.")
+        val highlighted = rank?.let { board.entries[it - 1] }
+        body.scoreList(board, ROWS, highlight = highlighted, empty = "No saved scores today. The top spot is free.")
         body.add("div", "result-actions") {
             button("primary", onPress = { app.play(1) }) {
                 add("span", text = "Play again")
