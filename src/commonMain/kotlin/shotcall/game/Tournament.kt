@@ -10,8 +10,13 @@ data class DuelRecord(
     val winner: Int, // 0 for draw, 1 for p1, 2 for p2
     val at: Long,
     /** Stable identifier to avoid duplicates during sync/merges. */
-    val id: String = ""
+    val id: String = "",
+    // A reference to a shipped lesson, never a player's call or response time.
+    val clockRecap: DuelClockRecap? = null,
 )
+
+@Serializable
+data class DuelClockRecap(val scenarioId: String, val roundNumber: Int)
 
 @Serializable
 data class TournamentState(

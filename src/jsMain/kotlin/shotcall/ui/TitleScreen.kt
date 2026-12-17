@@ -34,7 +34,7 @@ class TitleScreen(private val app: App) : Screen {
                     add("span", text = "Play solo")
                     add("kbd", text = "Enter")
                 }
-                button("ghost title-coach", "Try one free call", onPress = app::showCoach)
+                button("ghost title-coach", "Try a call · No timer", onPress = app::showCoach)
                 button("secondary title-duel", onPress = { app.play(2) }) {
                     add("span", text = "Duel, two players")
                     add("kbd", text = "D")
@@ -55,6 +55,15 @@ class TitleScreen(private val app: App) : Screen {
                 }
             }
             boardBody = add("div", "board-body")
+            add("a", "arena-link", "Open spectator board (new tab)") {
+                setAttribute("href", "?spectator=1")
+                setAttribute("target", "_blank")
+                setAttribute("rel", "noopener")
+                setAttribute("aria-describedby", "arena-link-description")
+            }
+            add("p", "arena-link-description", "For a second screen on this device. Shows completed duels and saved scores.") {
+                id = "arena-link-description"
+            }
         }
     }
 
@@ -80,8 +89,9 @@ class TitleScreen(private val app: App) : Screen {
 
     override fun onKey(event: KeyboardEvent): Boolean = when (event.code) {
         "Enter", "NumpadEnter", "Space" -> {
-            // A focused button already reacts to these keys; starting here as well would start two runs.
-            if (window.document.activeElement?.tagName == "BUTTON") false else {
+            // Keep native activation for buttons and links, including the spectator shortcut.
+            val active = window.document.activeElement?.tagName
+            if (active == "BUTTON" || active == "A") false else {
                 app.play(1)
                 true
             }
@@ -105,7 +115,7 @@ class TitleScreen(private val app: App) : Screen {
     /** Restarts the wait before the game starts playing by itself. */
     private fun rest() {
         idle?.let(window::clearTimeout)
-        idle = window.setTimeout({ app.play(1, demo = true) }, IDLE_MS)
+        idle = if (app.boothMode) window.setTimeout({ app.play(1, demo = true) }, IDLE_MS) else null
     }
 
     private fun period(all: Boolean) {

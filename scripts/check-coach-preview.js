@@ -31,6 +31,12 @@ async (page) => {
   expect(await opener.evaluate(el => el === document.activeElement), 'opener focus restored');
   await opener.click();
   await page.clock.fastForward(41000);
+  expect(await coach.isVisible(), 'ordinary visitors keep their practice open');
+  const booth = new URL(page.url());
+  booth.searchParams.set('booth', '1');
+  await page.goto(booth.toString());
+  await opener.click();
+  await page.clock.fastForward(41000);
   expect(await opener.isVisible(), 'coach cannot hold an unattended booth');
-  console.log('Cold-start practice: title, native keyboard, proof, no writes, focus return and booth idle all passed.');
+  console.log('Cold-start practice: native keyboard, proof, no writes, focus return and distinct web/booth inactivity passed.');
 }

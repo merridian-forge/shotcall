@@ -77,6 +77,33 @@ class ClockFlipTest {
         assertTrue(clockFlipPractice(map, emptyList()).isEmpty())
     }
 
+    @Test
+    fun spectatorRecapUsesOnlyARealDuelRoundWithTwoCallsAndNoFallback() {
+        val single = review("already-won", 0, true)
+        val both = single.copy(number = 2, players = listOf(single.players[0],
+            Outcome(Call(0, 500), false, 0, false)))
+        val timeout = both.copy(number = 1, players = listOf(both.players[0], Outcome(null, false, 0, false)))
+        val unsupported = both.copy(presentation = both.presentation.copy(scenario = scenario("already-won").copy(id = "new")))
+        assertNull(duelClockRecap(map, emptyList()))
+        assertNull(duelClockRecap(map, listOf(single, timeout, unsupported)))
+        assertEquals(DuelClockRecap("already-won", 3), duelClockRecap(map, listOf(single, timeout, both)))
+        assertEquals(2, both.players.size)
+        assertEquals(500L, both.players[1]?.call?.atMs)
+    }
+
+    @Test
+    fun spectatorReferenceIsOptionalAndStoresNoCallsOrTimes() {
+        val previous = """{"recentDuels":[{"player1Score":101,"player2Score":100,"winner":1,"at":5,"id":"old"}]}"""
+        assertNull(TournamentState.decode(previous).recentDuels.single().clockRecap)
+        val marker = DuelClockRecap("already-won", 3)
+        val state = TournamentState.decode(previous).withDuel(DuelRecord(102, 98, 1, 6, "new", marker))
+        val encoded = state.encode()
+        assertEquals(state, TournamentState.decode(encoded))
+        assertEquals(marker, state.recentDuels.first().clockRecap)
+        assertFalse(encoded.contains("atMs"))
+        assertFalse(encoded.contains("call"))
+    }
+
     private fun review(id: String, number: Int, correct: Boolean): RoundReview {
         val s = scenario(id)
         val slot = if (correct) s.best else (s.best + 1) % s.calls.size
