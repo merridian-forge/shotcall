@@ -28,6 +28,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private val createdAt = app.now()
     private val countdownMs = if (demo) 0L else COUNTDOWN_MS
 
+    private val live = if (demo) null else LiveArenaRun()
     private var session: Session? = null
     private var boothIdle: BoothIdle? = null
     private var shown: Phase? = null
@@ -157,6 +158,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     override fun dispose() {
+        live?.close()
         if (!demo) app.sound.stopMusic()
         disposed = true
         frameRequest?.let(window::cancelAnimationFrame)
@@ -191,7 +193,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         val current = session
         if (current == null) {
             val left = countdownMs - (now - createdAt)
-            if (left <= 0) begin(now) else countdown(left)
+            if (left <= 0) begin(now) else {
+                countdown(left)
+                live?.sample(players, "start", 0, ceil(left / 1000.0).toInt(), 0)
+            }
         } else if (!current.finished) {
             if (leaveAbandonedRun(current, now)) return
             if (demo) bot(current, now)
@@ -286,6 +291,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     private fun finish(current: Session) {
+        live?.sample(players, "final", 0, 0, 0)
         timeText.textContent = clock(0)
         timeFill.style.width = "0%"
         panels.forEach { it.close() }
@@ -324,6 +330,11 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             app.sound.tick()
         }
         val phase = current.phase
+        when (phase) {
+            is Phase.Deciding -> live?.sample(players, "call", phase.number + 1, seconds, phase.calls.size)
+            is Phase.Reveal -> live?.sample(players, "reveal", phase.number + 1, seconds, 0)
+            else -> Unit
+        }
         if (phase is Phase.Deciding) {
             val share = (phase.deadline - now).coerceAtLeast(0) * 100.0 / rules.decisionMs
             panels.forEach { it.time(share) }

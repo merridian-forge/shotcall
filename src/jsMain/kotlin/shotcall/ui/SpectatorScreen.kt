@@ -9,9 +9,10 @@ import shotcall.game.Leaderboard
 import shotcall.game.TournamentState
 import shotcall.game.makeClockFlip
 
-/** A read-only second screen. It shows completed results from the same browser, not live player state. */
+/** A read-only second screen. Live summary and completed results stay in the same browser. */
 class SpectatorScreen(private val app: App) : Screen {
     private lateinit var boardBody: HTMLElement
+    private lateinit var live: LiveArenaBoard
     private lateinit var duelsBody: HTMLElement
     private lateinit var announcement: HTMLElement
     private lateinit var backdrop: MapView
@@ -29,7 +30,12 @@ class SpectatorScreen(private val app: App) : Screen {
                 add("p", "eyebrow", "Shotcall · Spectator")
                 add("h1", "arena-title", "Arena board")
             }
-            add("p", "arena-source", "This browser only · Completed duels and saved scores")
+            add("p", "arena-source", "This browser only · Live rounds and completed results")
+        }
+
+        add("section", "arena-panel live-arena") {
+            add("h2", text = "Live run")
+            live = LiveArenaBoard(add("p", "live-arena-state"))
         }
 
         add("div", "spectator-layout") {
@@ -77,7 +83,7 @@ class SpectatorScreen(private val app: App) : Screen {
             duelsBody.add("div", "arena-empty") {
                 add("p", "arena-kicker", "Next up")
                 add("p", "arena-empty-title", "Waiting for a duel")
-                add("p", text = "Finish a two-player match in another tab of this browser to see the result here.")
+                add("p", text = "Only completed duels appear here. Follow the active match above.")
             }
         } else {
             state.recentDuels.forEachIndexed { index, duel ->
@@ -133,6 +139,7 @@ class SpectatorScreen(private val app: App) : Screen {
     }
 
     override fun dispose() {
+        live.close()
         window.removeEventListener("resize", resize)
         frame?.let(window::cancelAnimationFrame)
         frame = null

@@ -1937,3 +1937,9 @@ body {
   color: var(--muted);
   font-size: .9em;
 }
+
+.live-arena { position: relative; margin-bottom: 12px; }
+.live-arena-state { font-variant-numeric: tabular-nums; }
+
+.booth-spectator-setup { margin-top: 0.75rem; }
+.booth-spectator-setup .arena-link { width: fit-content; }

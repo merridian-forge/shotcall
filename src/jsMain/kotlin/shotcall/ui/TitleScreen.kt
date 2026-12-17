@@ -40,6 +40,17 @@ class TitleScreen(private val app: App) : Screen {
                     add("kbd", text = "D")
                 }
             }
+            add("div", "booth-spectator-setup") {
+                add("a", "arena-link", "Open live spectator board (new tab)") {
+                    setAttribute("href", "?spectator=1")
+                    setAttribute("target", "_blank")
+                    setAttribute("rel", "noopener")
+                    setAttribute("aria-describedby", "arena-link-description")
+                }
+                add("p", "arena-link-description", "Open before playing. Keep the game visible on its screen. Live rounds and completed results stay in this browser.") {
+                    id = "arena-link-description"
+                }
+            }
             refreshUtility = utilityButtons(app)
         }
         add("aside", "board") {
@@ -55,15 +66,6 @@ class TitleScreen(private val app: App) : Screen {
                 }
             }
             boardBody = add("div", "board-body")
-            add("a", "arena-link", "Open spectator board (new tab)") {
-                setAttribute("href", "?spectator=1")
-                setAttribute("target", "_blank")
-                setAttribute("rel", "noopener")
-                setAttribute("aria-describedby", "arena-link-description")
-            }
-            add("p", "arena-link-description", "For a second screen on this device. Shows completed duels and saved scores.") {
-                id = "arena-link-description"
-            }
         }
     }
 
