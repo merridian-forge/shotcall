@@ -15,7 +15,7 @@
       "calls": ["Clear the Tunnel first", "Save the loadout", "Disarm right away"],
       "best": 2,
       "play": [{ "from": "south-back", "to": "south-pad" }],
-      "why": "3 s to the pad and 7 s to disarm make 10 of the 12 s left: there is no second to spend elsewhere.",
+      "why": "Reaching South takes 3 s, then disarming takes 7 s. The direct route leaves 2 s to spare; the Tunnel detour cannot fit.",
       "tags": ["time", "retake"],
       "difficulty": 1
     },
@@ -33,7 +33,7 @@
       "calls": ["Smoke it and stay on the relay", "Fight him, then disarm", "Fake once to bait him"],
       "best": 0,
       "play": [{ "from": "south-pad", "to": "south-pad" }],
-      "why": "The disarm takes 7 of the 9 s left: letting go even once loses the round, so the smoke has to buy those 7 s.",
+      "why": "Disarming takes 7 of the 9 s. With only 2 s spare, using smoke lets you start on the relay instead of spending that margin.",
       "tags": ["clutch", "time"],
       "difficulty": 2
     },
@@ -223,7 +223,7 @@
       "calls": ["Run and grab it", "Smoke the pad, then pick it up", "Leave it and hold the Crane hall"],
       "best": 1,
       "play": [{ "from": "att-spawn", "to": "north-lane" }],
-      "why": "A relay in the open is bait: the smoke cuts the one line of sight on it, and without it the round cannot be won.",
+      "why": "A defender is watching the dropped relay. Use the smoke to cover the pickup. Other defenders are unlocated.",
       "tags": ["information"],
       "difficulty": 2
     },

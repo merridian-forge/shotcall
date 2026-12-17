@@ -42,7 +42,7 @@ private fun HTMLElement.renderClockCard(
             if (!standalone) add("p", "eyebrow", card.roundNumber?.let { "From your run · Round $it" } ?: "Training round · not from your run")
             if (standalone) {
                 add("div", "flip-heading-row") {
-                    heading = add("h3", text = "Would you change your call?") {
+                    heading = add("h3", text = "${card.changedSeconds} s left. Your call?") {
                         tabIndex = -1
                         setAttribute("aria-describedby", "flip-practice-counter")
                     }
@@ -113,7 +113,7 @@ private fun HTMLElement.renderClockCard(
 }
 
 /** Same journey and scale, two deadlines. The text states the comparison without color. */
-private fun HTMLElement.compareClocks(card: ClockFlip) {
+internal fun HTMLElement.compareClocks(card: ClockFlip) {
     val scale = maxOf(card.requiredSeconds, card.scenario.clock, card.changedSeconds) + 2
     fun percent(seconds: Int) = "${100.0 * seconds / scale}%"
     add("div", "flip-comparison") {

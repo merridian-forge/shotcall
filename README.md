@@ -7,7 +7,7 @@ three calls and six seconds. The right one can always be worked out from what is
 row multiply the score, one wrong call resets the multiplier.
 
 Shotcall is built for an event booth: a run is short, the screen reads from two metres, two visitors can
-duel on one keyboard, and the game plays by itself when nobody is at the machine.
+duel on one keyboard. Booth mode plays an attract demo when nobody is at the machine.
 
 ## Play
 
@@ -38,12 +38,12 @@ See the [route practice replay](docs/clock-flip-practice.md).
 ### At an event booth
 
 Open the game with `?booth=1` on the end of its URL. The front page shows **Booth mode**.
-In solo or duel, a run with no accepted answer for 12 seconds returns to the front page without saving a score.
+In booth mode, a solo or duel run with no accepted answer for 12 seconds returns to the front page without saving a score. Regular web visitors are not sent into the attract demo or returned early for inactivity.
 Either duel player's accepted answer keeps the run active. The attract demo, normal buzzer and ordinary play are unchanged.
 
 See the [20-turn booth endurance report](docs/booth-endurance.md) and the [first-visitor viewport checks](docs/first-visitor-viewport.md).
 
-Open a second tab at `?spectator=1` from the exact same game origin for the **Arena board**:
+Choose **Open spectator board (new tab)** on the front page, or open a second tab at `?spectator=1` from the exact same game origin. You can move the **Arena board** tab to a second screen on the same device:
 its featured result updates after a completed Duel, and signed Solo scores fill the separate
 leaderboard. No refresh or account is required. This is a read-only second display for the
 same browser profile, not a network feed or current-round telemetry. See the [Arena board checks](docs/arena-board-proof.md).

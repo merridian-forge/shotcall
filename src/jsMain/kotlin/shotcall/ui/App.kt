@@ -93,9 +93,17 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
         (root.querySelector(".title-coach") as? HTMLElement)?.focus()
     }
 
-    fun showResult(score: PlayerScore, rounds: List<RoundReview>?): Unit = show(ResultScreen(this, score, rounds))
+    fun showResult(score: PlayerScore, rounds: List<RoundReview>?) {
+        val result = ResultScreen(this, score, rounds)
+        show(result)
+        result.focusOutcome()
+    }
 
-    fun showDuelResult(scores: List<PlayerScore>, rounds: List<RoundReview>): Unit = show(DuelResultScreen(this, scores, rounds))
+    fun showDuelResult(scores: List<PlayerScore>, rounds: List<RoundReview>) {
+        val result = DuelResultScreen(this, scores, rounds)
+        show(result)
+        result.focusOutcome()
+    }
 
     fun toggleMute() {
         store.muted = !store.muted

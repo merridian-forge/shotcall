@@ -7,15 +7,20 @@ import shotcall.game.Entry
 import shotcall.game.PlayerScore
 import shotcall.game.PlayerTag
 import shotcall.game.DuelRecord
+import shotcall.game.duelClockRecap
 import shotcall.game.RoundReview
 
 /** Returns to the title when nobody touches the machine for a while, so a booth never stays on a stale screen. */
-internal class IdleExit(private val app: App) {
+internal class IdleExit(private val app: App, private val onExpire: () -> Unit = {}) {
     private var timer: Int? = null
 
     fun rest() {
+        if (!app.boothMode) return
         stop()
-        timer = window.setTimeout({ app.showTitle() }, IDLE_MS)
+        timer = window.setTimeout({
+            onExpire()
+            app.showTitle()
+        }, IDLE_MS)
     }
 
     fun stop() {
@@ -39,18 +44,23 @@ private fun PlayerScore.rightCalls(): String = "$correct of $answered"
 
 /** End of a solo run: the score, where it ranks today, and a three-character tag for the board. */
 class ResultScreen(private val app: App, private val score: PlayerScore, rounds: List<RoundReview>?) : Screen {
-    private val idle = IdleExit(app)
+    // At a booth, once the next visitor sees the title, a reload must not revive the last unsigned score.
+    private val idle = IdleExit(app) { if (!saved) app.store.pendingScore = null }
     private val today = app.today().let { (from, until) -> app.store.board.between(from, until) }
     private var tag = ""
     private var saved = false
     private lateinit var slots: List<HTMLElement>
     private lateinit var body: HTMLElement
+    private lateinit var outcomeHeading: HTMLElement
     private var saveNotice: HTMLElement? = null
 
     override val element: HTMLElement = el("main", "result") {
         add("section", "result-summary") {
             add("p", "eyebrow", if (score.score > 0) "Run complete, number ${today.rankOf(score.score)} today" else "Run complete")
-            add("h1", "result-score", score.score.grouped())
+            outcomeHeading = add("h1", "result-score", score.score.grouped()) {
+                tabIndex = -1
+                setAttribute("aria-label", "Solo result: ${score.score.grouped()} points")
+            }
             add("div", "stats") {
                 stat(score.rightCalls(), "right calls")
                 stat(score.bestStreak.toString(), "best streak")
@@ -70,6 +80,9 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
         if (score.score > 0) entry() else board(null)
         idle.rest()
     }
+
+    // The timer replaces the play screen, so announce the new outcome by moving focus.
+    internal fun focusOutcome() = outcomeHeading.focus()
 
     override fun onKey(event: KeyboardEvent): Boolean {
         val enter = event.code == "Enter" || event.code == "NumpadEnter"
@@ -150,7 +163,10 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
         app.store.pendingScore = null
         val board = app.today().let { (from, until) -> app.store.board.between(from, until) }
         body.clear()
-        body.add("h2", text = "Today's board")
+        val boardHeading = body.add("h2", text = "Today's board") {
+            tabIndex = -1
+            if (mine != null) setAttribute("aria-label", "Score saved. Today's board.")
+        }
         body.scoreList(board, ROWS, highlight = mine, empty = "Nobody has scored today. The top spot is free.")
         body.add("div", "result-actions") {
             button("primary", onPress = { app.play(1) }) {
@@ -162,6 +178,8 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
                 add("kbd", text = "Esc")
             }
         }
+        // The form's submit/skip control has been removed. Keep focus with its outcome.
+        boardHeading.focus()
     }
 
     private companion object {
@@ -172,19 +190,20 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
 /** End of a duel: who won, and the two runs side by side. */
 class DuelResultScreen(private val app: App, private val scores: List<PlayerScore>, rounds: List<RoundReview>) : Screen {
     private val idle = IdleExit(app)
+    private lateinit var outcomeHeading: HTMLElement
 
     override val element: HTMLElement = el("main", "result duel-result") {
         val (first, second) = scores
         add("section", "result-summary") {
             add("p", "eyebrow", "Duel complete")
-            add(
+            outcomeHeading = add(
                 "h1", "result-headline",
                 when {
                     first.score > second.score -> "Player 1 wins"
                     second.score > first.score -> "Player 2 wins"
                     else -> "Draw"
                 },
-            )
+            ) { tabIndex = -1 }
         }
         add("section", "duel-columns") {
             scores.forEachIndexed { index, score ->
@@ -221,11 +240,14 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
             else -> 0
         }
         val duelId = first.id.ifEmpty { app.store.generateId() }
-        if (!app.store.recordDuel(DuelRecord(first.score, second.score, winner, app.epochNow(), duelId))) {
+        val record = DuelRecord(first.score, second.score, winner, app.epochNow(), duelId, duelClockRecap(app.map, rounds))
+        if (!app.store.recordDuel(record)) {
             element.add("p", "hint", "This duel could not be saved on this device.").setAttribute("role", "status")
         }
         idle.rest()
     }
+
+    internal fun focusOutcome() = outcomeHeading.focus()
 
     override fun onKey(event: KeyboardEvent): Boolean = when (event.code) {
         "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY")) false else true.also { app.play(2) }

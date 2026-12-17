@@ -113,3 +113,11 @@ internal fun chooseClockFlip(map: GameMap, scenarios: List<Scenario>, rounds: Li
             scenarios.firstOrNull { it.id == lesson.scenarioId }?.let { makeClockFlip(map, it) }
         }
 }
+
+
+/** Called only when the duel is complete. Omit unplayed, solo and single-answer situations. */
+internal fun duelClockRecap(map: GameMap, rounds: List<RoundReview>): DuelClockRecap? =
+    rounds.firstNotNullOfOrNull { round ->
+        if (round.players.size != 2 || round.players.any { it?.call == null }) return@firstNotNullOfOrNull null
+        makeClockFlip(map, round.presentation.scenario)?.let { DuelClockRecap(it.scenario.id, round.number + 1) }
+    }

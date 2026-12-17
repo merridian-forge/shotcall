@@ -7,6 +7,7 @@ import org.w3c.dom.events.Event
 import shotcall.game.DuelRecord
 import shotcall.game.Leaderboard
 import shotcall.game.TournamentState
+import shotcall.game.makeClockFlip
 
 /** A read-only second screen. It shows completed results from the same browser, not live player state. */
 class SpectatorScreen(private val app: App) : Screen {
@@ -28,7 +29,7 @@ class SpectatorScreen(private val app: App) : Screen {
                 add("p", "eyebrow", "Shotcall · Spectator")
                 add("h1", "arena-title", "Arena board")
             }
-            add("p", "arena-source", "Completed results · This browser")
+            add("p", "arena-source", "This browser only · Completed duels and saved scores")
         }
 
         add("div", "spectator-layout") {
@@ -68,12 +69,15 @@ class SpectatorScreen(private val app: App) : Screen {
         boardBody.clear()
         boardBody.scoreList(Leaderboard.of(state.board), 12, empty = "Waiting for participants...")
 
+        // Keep the existing disclosure (and keyboard focus) on leaderboard-only updates.
+        if (duelsBody.firstChild != null && displayed == state.recentDuels) return
+
         duelsBody.clear()
         if (state.recentDuels.isEmpty()) {
             duelsBody.add("div", "arena-empty") {
                 add("p", "arena-kicker", "Next up")
                 add("p", "arena-empty-title", "Waiting for a duel")
-                add("p", text = "Finish a two-player match on the play screen to see the result here.")
+                add("p", text = "Finish a two-player match in another tab of this browser to see the result here.")
             }
         } else {
             state.recentDuels.forEachIndexed { index, duel ->
@@ -85,6 +89,7 @@ class SpectatorScreen(private val app: App) : Screen {
                         seat(2, duel.player2Score, duel.winner)
                     }
                     add("p", "duel-winner", winnerText(duel))
+                    if (index == 0) decisionRecap(duel)
                 }
             }
         }
@@ -96,6 +101,21 @@ class SpectatorScreen(private val app: App) : Screen {
             announcement.textContent = latest?.takeUnless { it in previous }?.let {
                 "Duel complete. ${winnerText(it)}. Player 1: ${it.player1Score.grouped()}. Player 2: ${it.player2Score.grouped()}."
             } ?: ""
+        }
+    }
+
+    private fun HTMLElement.decisionRecap(duel: DuelRecord) {
+        val recap = duel.clockRecap?.takeIf { it.roundNumber > 0 } ?: return
+        val scenario = app.scenarios.firstOrNull { it.id == recap.scenarioId } ?: return
+        val card = makeClockFlip(app.map, scenario) ?: return
+        add("details", "arena-decision-recap") {
+            add("summary", "arena-kicker", "Previous result · Decision recap · Round ${recap.roundNumber}")
+            add("h3", text = "Same route, different call")
+            add("p", text = card.routeNames.joinToString(" → ") +
+                " · ${card.route.seconds} s travel + ${card.actionSeconds} s to ${card.objective} = ${card.requiredSeconds} s")
+            compareClocks(card)
+            add("p", text = "${card.scenario.clock} s: ${card.originalCall}")
+            add("p", text = "${card.changedSeconds} s: ${card.bestCall}")
         }
     }
 
