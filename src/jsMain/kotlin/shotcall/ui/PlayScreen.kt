@@ -2,6 +2,7 @@ package shotcall.ui
 
 import kotlin.math.ceil
 import kotlin.random.Random
+import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.serialization.json.Json
 import org.w3c.dom.HTMLButtonElement
@@ -28,7 +29,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private val createdAt = app.now()
     private val countdownMs = if (demo) 0L else COUNTDOWN_MS
 
-    private val live = if (demo) null else LiveArenaRun()
+    private val live = if (!demo && app.publishesStandLive) LiveArenaRun() else null
     private var session: Session? = null
     private var boothIdle: BoothIdle? = null
     private var shown: Phase? = null
@@ -77,8 +78,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         }
         add("section", "brief") {
             facts = add("div", "facts")
-            prompt = add("p", "prompt") { setAttribute("aria-live", "polite") }
-            why = add("p", "why") { setAttribute("aria-live", "polite") }
+            prompt = add("p", "prompt") { if (!demo) setAttribute("aria-live", "polite") }
+            why = add("p", "why") { if (!demo) setAttribute("aria-live", "polite") }
         }
         add("div", "stage") {
             if (players == 2) panels += panel(0, "Player 1", LEFT_KEYS)
@@ -119,8 +120,15 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             overlayText = add("p", "overlay-text")
         }
         if (demo) add("div", "demo-banner") {
-            add("strong", text = "Shotcall")
-            add("span", text = "Press any key or touch the screen to play")
+            add("div", "demo-intro") {
+                add("p", "eyebrow", "Demo · no score")
+                add("strong", text = "Shotcall")
+                add("p", text = "Read the map. Pick one of three calls before time runs out.")
+            }
+            add("div", "demo-actions") {
+                button("primary demo-start", "Play now", onPress = { app.play(1) })
+                button("ghost demo-menu", "Stand menu", onPress = app::showTitle)
+            }
         }
     }
 
@@ -135,7 +143,17 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     override fun onKey(event: KeyboardEvent): Boolean {
-        if (demo) return false
+        if (demo) {
+            if (event.repeat) return false
+            return when (event.code) {
+                "Escape" -> true.also { app.showTitle() }
+                "Enter", "NumpadEnter", "Space" -> {
+                    if (document.activeElement?.tagName == "BUTTON") false
+                    else true.also { app.play(1) }
+                }
+                else -> false
+            }
+        }
         if (event.code == "Escape") {
             // The final overlay is already a completed duel; let its result and record open.
             if (players == 2 && session?.finished == true) return true
@@ -146,10 +164,6 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         val (player, slot) = keyFor(event.code) ?: return false
         press(player, slot)
         return true
-    }
-
-    override fun onActivity() {
-        if (demo) app.showTitle()
     }
 
     /** A run cannot be paused: leaving the tab ends it without a score. */
@@ -221,7 +235,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         overlay.toggle("is-on", true)
         if (overlayFigure.textContent != seconds.toString()) {
             overlayFigure.textContent = seconds.toString()
-            overlayText.textContent = if (players == 2) "Left player: keys 1 2 3. Right player: keys 8 9 0." else "Keys 1 2 3, or tap a call."
+            overlayText.textContent = if (players == 2)
+                "Check the team goal and clock. Left: 1 2 3. Right: 8 9 0."
+            else
+                "Check the team goal and clock. Tap one call or press 1, 2, or 3."
             app.sound.tick()
         }
     }
@@ -351,10 +368,16 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private fun brief(s: Scenario) {
         mapFacts?.textContent = app.map.tacticalMapText(s)
         facts.clear()
-        facts.add("span", "badge " + if (s.side == Side.ATTACK) "attack" else "defense", if (s.side == Side.ATTACK) "You attack" else "You defend")
         val armed = s.relay.state == RelayState.ARMED
+        val attack = s.side == Side.ATTACK
+        facts.add("span", "badge team-goal " + if (attack) "attack" else "defense", when {
+            attack && armed -> "Attack: protect the relay"
+            attack -> "Attack: arm the relay"
+            armed -> "Defend: disarm the relay"
+            else -> "Defend: prevent arming"
+        })
         facts.add("span", "chip clock" + if (armed) " armed" else "") {
-            add("span", "chip-label", if (armed) "Fuse" else "Round")
+            add("span", "chip-label", if (armed) "Fuse left" else "Round left")
             add("span", "chip-value", clock(s.clock))
         }
         facts.add("span", "chip us") {
@@ -408,7 +431,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
                     disabled = true
                 }
             }
-            verdict = add("p", "verdict") { setAttribute("aria-live", "polite") }
+            verdict = add("p", "verdict") { if (!demo) setAttribute("aria-live", "polite") }
         }
         return Panel(player, root, buttons, texts, fill, verdict, seat = title.takeIf { players == 2 }, interactive = !demo)
     }

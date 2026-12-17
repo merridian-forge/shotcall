@@ -30,6 +30,8 @@ interface Screen {
 class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<Scenario>) {
     val boothMode: Boolean = window.location.search.removePrefix("?").split("&").any { it == "booth=1" }
     val spectatorMode: Boolean = window.location.search.removePrefix("?").split("&").any { it == "spectator=1" }
+    val embedded: Boolean = window.asDynamic().self !== window.asDynamic().top
+    val publishesStandLive: Boolean = boothMode && !embedded
     val rules = Rules()
     val store = Store()
     val sound = Sound({ store.muted }, { store.musicEnabled })

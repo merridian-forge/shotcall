@@ -41,13 +41,30 @@ class TitleScreen(private val app: App) : Screen {
                 }
             }
             add("div", "booth-spectator-setup") {
-                add("a", "arena-link", "Open live spectator board (new tab)") {
-                    setAttribute("href", "?spectator=1")
+                // Storage partitions can separate an embed from the board it opens as a top-level tab.
+                // Keep the embedded game local: open the first-party stand without copying a run.
+                val label = when {
+                    app.embedded -> "Open standalone stand (new tab)"
+                    app.publishesStandLive -> "Open live spectator board (new tab)"
+                    else -> "Open stand mode (new tab)"
+                }
+                val help = when {
+                    app.embedded -> "Live spectator isn't available from this embed. Open the stand, then start a new match there."
+                    app.publishesStandLive -> "Open before playing. Keep the game visible on its screen. Live rounds and completed results stay in this browser."
+                    else -> "Regular play doesn't broadcast live. Open stand mode to play with a second screen."
+                }
+                val target = when {
+                    app.embedded -> "https://merridian-forge.github.io/shotcall/?booth=1"
+                    app.publishesStandLive -> "?spectator=1"
+                    else -> "?booth=1"
+                }
+                add("a", "arena-link", label) {
+                    setAttribute("href", target)
                     setAttribute("target", "_blank")
-                    setAttribute("rel", "noopener")
+                    setAttribute("rel", if (app.embedded) "noopener noreferrer" else "noopener")
                     setAttribute("aria-describedby", "arena-link-description")
                 }
-                add("p", "arena-link-description", "Open before playing. Keep the game visible on its screen. Live rounds and completed results stay in this browser.") {
+                add("p", "arena-link-description", help) {
                     id = "arena-link-description"
                 }
             }

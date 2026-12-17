@@ -40,6 +40,27 @@ private fun HTMLElement.stat(figure: String, label: String) {
     }
 }
 
+private const val NORMAL_PLAY_URL = "https://merridian-forge.github.io/shotcall/"
+
+private fun HTMLElement.phoneHandoff() {
+    add("details", "stand-phone-handoff") {
+        add("summary", text = "Play again on your phone")
+        add("p", text = "Scan or open the link to start a new game. No score or name is carried over.")
+        add("img", "stand-phone-qr") {
+            setAttribute("src", "stand-play-qr.png")
+            setAttribute("width", "144")
+            setAttribute("height", "144")
+            setAttribute("alt", "")
+            setAttribute("loading", "lazy")
+        }
+        add("a", text = NORMAL_PLAY_URL) {
+            setAttribute("href", NORMAL_PLAY_URL)
+            setAttribute("target", "_blank")
+            setAttribute("rel", "noopener noreferrer")
+        }
+    }
+}
+
 private fun PlayerScore.rightCalls(): String = "$correct of $answered"
 
 /** End of a solo run: the score, where it ranks today, and a three-character tag for the board. */
@@ -47,6 +68,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
     // At a booth, once the next visitor sees the title, a reload must not revive the last unsigned score.
     private val idle = IdleExit(app) { if (!saved) app.store.pendingScore = null }
     private val today = app.today().let { (from, until) -> app.store.board.between(from, until) }
+    private val showPhone = app.publishesStandLive && rounds != null
     private var tag = ""
     private var saved = false
     private lateinit var slots: List<HTMLElement>
@@ -87,7 +109,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
     override fun onKey(event: KeyboardEvent): Boolean {
         val enter = event.code == "Enter" || event.code == "NumpadEnter"
         // A focused button handles Enter by itself; acting here as well would do the thing twice.
-        if (enter && window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY")) return false
+        if (enter && window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY", "A")) return false
         when {
             saved && enter -> app.play(1)
             saved && event.code == "Escape" -> app.showTitle()
@@ -131,6 +153,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
         }
         type("")
         saveNotice = body.add("p", "hint").also { it.setAttribute("role", "status") }
+        if (showPhone) body.phoneHandoff()
     }
 
     /** A tap on an on-screen key. Focus is given back so Enter keeps meaning "save". */
@@ -178,6 +201,7 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
                 add("kbd", text = "Esc")
             }
         }
+        if (showPhone) body.phoneHandoff()
         // The form's submit/skip control has been removed. Keep focus with its outcome.
         boardHeading.focus()
     }
@@ -230,6 +254,7 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
                 add("kbd", text = "Esc")
             }
         }
+        if (app.publishesStandLive) phoneHandoff()
     }
 
     init {
@@ -250,7 +275,7 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
     internal fun focusOutcome() = outcomeHeading.focus()
 
     override fun onKey(event: KeyboardEvent): Boolean = when (event.code) {
-        "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY")) false else true.also { app.play(2) }
+        "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY", "A")) false else true.also { app.play(2) }
         "Escape" -> true.also { app.showTitle() }
         else -> false
     }

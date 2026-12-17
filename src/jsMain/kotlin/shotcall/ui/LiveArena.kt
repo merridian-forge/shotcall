@@ -96,7 +96,7 @@ internal class LiveArenaBoard(private val body: HTMLElement) {
         val now = liveNow()
         active.entries.removeAll { now - it.value.received >= 2500 }
         val text = active.values.lastOrNull()?.label
-            ?: if (channel == null) "Live view unavailable in this browser." else "Waiting for a live run in this browser."
+            ?: if (channel == null) "Live view unavailable in this browser." else "Ready for a solo or duel match in stand mode."
         if (body.textContent != text) body.textContent = text
     }
 
