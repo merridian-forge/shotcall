@@ -110,41 +110,36 @@ class Store(
         } catch (_: Throwable) {}
     }
 
-    private fun loadAll() {
-        // 1. Start with legacy data
-        var entries = Leaderboard.decode(read(BOARD)).entries
-        var tournamentState = TournamentState.decode(read(TOURNAMENT))
-
-        // 2. Scan localStorage for individual entries
+    private fun forEachStoredResult(onEntry: (Entry) -> Unit, onDuel: ((DuelRecord) -> Unit)? = null) {
         try {
             val storage = window.localStorage
             for (i in 0 until storage.length) {
                 val key = storage.key(i) ?: continue
-                when {
-                    key.startsWith(ENTRY_PREFIX) -> {
-                        val text = storage.getItem(key)
-                        if (text != null) {
-                            try {
-                                val entry = json.decodeFromString(Entry.serializer(), text)
-                                entries = entries + entry
-                            } catch (_: Throwable) {}
-                        }
-                    }
-                    key.startsWith(DUEL_PREFIX) -> {
-                        val text = storage.getItem(key)
-                        if (text != null) {
-                            try {
-                                val duel = json.decodeFromString(DuelRecord.serializer(), text)
-                                tournamentState = tournamentState.withDuel(duel)
-                            } catch (_: Throwable) {}
-                        }
-                    }
+                if (!key.startsWith(ENTRY_PREFIX) && (onDuel == null || !key.startsWith(DUEL_PREFIX))) continue
+                val text = storage.getItem(key) ?: continue
+                try {
+                    if (key.startsWith(ENTRY_PREFIX)) onEntry(json.decodeFromString(Entry.serializer(), text))
+                    else onDuel?.invoke(json.decodeFromString(DuelRecord.serializer(), text))
+                } catch (_: Throwable) {
+                    // A broken stored result does not hide any other runs.
                 }
             }
         } catch (_: Throwable) {
-            // Storage might be unavailable
+            // Storage might be unavailable.
         }
+    }
 
+    /** Current stored solo results, even if a storage event from another tab is still queued. */
+    fun soloBoardSnapshot(): Leaderboard {
+        val entries = Leaderboard.decode(read(BOARD)).entries.toMutableList()
+        forEachStoredResult({ entries.add(it) })
+        return Leaderboard.of(entries)
+    }
+
+    private fun loadAll() {
+        val entries = Leaderboard.decode(read(BOARD)).entries.toMutableList()
+        var tournamentState = TournamentState.decode(read(TOURNAMENT))
+        forEachStoredResult({ entries.add(it) }, { tournamentState = tournamentState.withDuel(it) })
         board = Leaderboard.of(entries)
         tournament = tournamentState.copy(board = board.entries.take(TournamentState.CAPACITY))
     }

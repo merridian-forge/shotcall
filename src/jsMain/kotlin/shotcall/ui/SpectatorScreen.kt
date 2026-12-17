@@ -82,8 +82,8 @@ class SpectatorScreen(private val app: App) : Screen {
         if (state.recentDuels.isEmpty()) {
             duelsBody.add("div", "arena-empty") {
                 add("p", "arena-kicker", "Next up")
-                add("p", "arena-empty-title", "Waiting for a duel")
-                add("p", text = "Only completed duels appear here. Follow the active match above.")
+                add("p", "arena-empty-title", "No completed duels yet")
+                add("p", text = "Live solo and duel matches appear above in stand mode. Only finished duels are recorded here.")
             }
         } else {
             state.recentDuels.forEachIndexed { index, duel ->

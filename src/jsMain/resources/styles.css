@@ -782,30 +782,32 @@ kbd {
 
 .demo-banner {
   position: absolute;
+  z-index: 3;
   left: 50%;
-  bottom: calc(var(--gap) * 5);
+  bottom: max(12px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 0.2em 1em;
-  padding: 0.7em 1.4em;
-  background: var(--relay);
-  color: #1b1403;
+  display: grid;
+  gap: 0.6em;
+  width: min(32rem, calc(100% - 24px));
+  padding: clamp(0.65rem, 3vw, 1.15rem);
+  background: #141d28;
+  color: var(--ink);
+  border: 2px solid var(--relay);
   border-radius: var(--radius);
-  font-weight: 600;
-  font-size: 1.15em;
-  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.5);
-  max-width: calc(100% - 32px);
+  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.7);
   text-align: center;
 }
 
+.demo-intro .eyebrow { color: var(--relay); }
+.demo-intro p { margin: 0 0 0.35em; }
 .demo-banner strong {
   font: 700 1.4em / 1 var(--display);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.demo-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.45em; }
+.demo-actions button { min-height: 44px; }
+.demo-actions .demo-start { min-width: 9em; }
 
 /* End of a run */
 
@@ -1943,3 +1945,14 @@ body {
 
 .booth-spectator-setup { margin-top: 0.75rem; }
 .booth-spectator-setup .arena-link { width: fit-content; }
+
+.stand-phone-handoff { margin-top: 0.75rem; min-width: 0; }
+.stand-phone-handoff summary { width: fit-content; padding-block: 0.425rem; cursor: pointer; }
+.stand-phone-handoff a { display: block; width: fit-content; overflow-wrap: anywhere; color: var(--us); }
+.stand-phone-qr { display: block; margin-block: 0.4rem; border: 0; image-rendering: pixelated; }
+
+/* Keep the goal and its evidence clock together on compact timed briefings. */
+@media (max-width: 480px) {
+  .facts { column-gap: .35em; }
+  .facts .team-goal { font-size: .9em; letter-spacing: 0.01em; padding-inline: .5em; }
+}
