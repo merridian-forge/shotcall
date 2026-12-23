@@ -12,6 +12,7 @@ import org.w3c.dom.events.KeyboardEvent
 import shotcall.game.BoothIdle
 import shotcall.game.Deck
 import shotcall.game.Outcome
+import shotcall.game.OperatorClock
 import shotcall.game.Phase
 import shotcall.game.PlayerScore
 import shotcall.game.Session
@@ -26,7 +27,9 @@ import shotcall.model.tacticalMapText
 class PlayScreen(private val app: App, private val players: Int, private val demo: Boolean) : Screen {
     private val rules = app.rules
     private val random = Random(app.epochNow())
-    private val createdAt = app.now()
+    private val activeClock = OperatorClock()
+    private val createdAt = activeClock.activeTime(app.now())
+    private val canPause = !demo && app.publishesStandLive
     private val countdownMs = if (demo) 0L else COUNTDOWN_MS
 
     private val live = if (!demo && app.publishesStandLive) LiveArenaRun() else null
@@ -38,6 +41,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private var frameRequest: Int? = null
     private var exitTimer: Int? = null
     private var duelExit: HTMLButtonElement? = null
+    private var pauseButton: HTMLButtonElement? = null
+    private var pauseLabel: HTMLElement? = null
+    private var pauseSymbol: HTMLElement? = null
+    private var pauseCurtain: HTMLElement? = null
     private var lastTick = -1
     private var botCallAt = 0L
     private var botSlot = 0
@@ -55,7 +62,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private lateinit var overlayFigure: HTMLElement
     private lateinit var overlayText: HTMLElement
 
-    override val element: HTMLElement = el("main", "play" + (if (players == 2) " duel" else "") + (if (demo) " demo" else "")) {
+    override val element: HTMLElement = el("main", "play" + (if (players == 2) " duel" else "") + (if (demo) " demo" else "") + (if (canPause) " operator-enabled" else "")) {
         add("header", "hud") {
             scoreViews += scoreView(if (players == 2) "Player 1" else "Score")
             add("div", "hud-clock") {
@@ -64,6 +71,14 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             }
             if (players == 2) scoreViews += scoreView("Player 2")
             if (players == 1 || !demo) add("div", "hud-side") {
+                if (canPause) {
+                    pauseButton = button("ghost operator-pause", onPress = ::toggleOperatorPause) {
+                        setAttribute("aria-label", "Pause booth run")
+                        setAttribute("aria-pressed", "false")
+                        pauseSymbol = add("span", "operator-pause-symbol", "Ⅱ") { setAttribute("aria-hidden", "true") }
+                        pauseLabel = add("span", "operator-pause-label", "Pause")
+                    }
+                }
                 if (players == 2) {
                     duelExit = button("ghost duel-quit", onPress = app::leaveDuel) {
                         setAttribute("aria-label", "Quit duel")
@@ -119,6 +134,19 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             overlayFigure = add("div", "overlay-figure")
             overlayText = add("p", "overlay-text")
         }
+        if (canPause) {
+            pauseCurtain = add("div", "operator-pause-curtain") {
+                setAttribute("hidden", "")
+                setAttribute("role", "status")
+                setAttribute("aria-live", "polite")
+                add("div", "operator-pause-card") {
+                    add("p", "eyebrow", "Stand operator")
+                    add("strong", "operator-pause-title", "PAUSED")
+                    add("p", text = "Both clocks are frozen. Choices are hidden until the operator resumes.")
+                    add("p", "operator-pause-help", "Resume the same run, or Quit without recording a score.")
+                }
+            }
+        }
         if (demo) add("div", "demo-banner") {
             add("div", "demo-intro") {
                 add("p", "eyebrow", "Demo · no score")
@@ -166,7 +194,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         return true
     }
 
-    /** A run cannot be paused: leaving the tab ends it without a score. */
+    /** Leaving the tab is still an abandonment, never an implicit operator pause. */
     override fun onHidden() {
         if (session?.finished != true) app.showTitle()
     }
@@ -196,14 +224,23 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private fun press(player: Int, slot: Int) {
         val current = session ?: return
-        val now = app.now()
+        if (activeClock.paused) return
+        val now = activeClock.activeTime(app.now())
         if (leaveAbandonedRun(current, now)) return
         if (current.call(player, slot, now)) boothIdle?.acceptedCall(now)
         sync(current)
     }
 
     private fun frame(time: Double) {
-        val now = app.now()
+        val now = activeClock.activeTime(app.now())
+        if (activeClock.paused) samplePaused(now) else advanceGame(now)
+        if (disposed) return
+        frameTime = if (canPause) now.toDouble() else time
+        if (!activeClock.paused) mapView.draw(scenario, frameTime, playedFrom?.let { frameTime - it })
+        frameRequest = window.requestAnimationFrame(::frame)
+    }
+
+    private fun advanceGame(now: Long) {
         val current = session
         if (current == null) {
             val left = countdownMs - (now - createdAt)
@@ -219,9 +256,59 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             if (disposed) return
             timers(current, now)
         }
-        frameTime = time
-        mapView.draw(scenario, time, playedFrom?.let { time - it })
-        frameRequest = window.requestAnimationFrame(::frame)
+    }
+
+    private fun toggleOperatorPause() {
+        if (!canPause || disposed || session?.finished == true) return
+        val wall = app.now()
+        if (activeClock.paused) {
+            activeClock.resume(wall)
+            showPaused(false)
+            if (session != null) app.sound.startMusic()
+            advanceGame(activeClock.activeTime(wall))
+        } else {
+            // Settle any deadline already reached at the click; never pause a completed run.
+            advanceGame(activeClock.activeTime(wall))
+            if (disposed || session?.finished == true) return
+            activeClock.pause(wall)
+            app.sound.stopMusic()
+            showPaused(true)
+            samplePaused(activeClock.activeTime(wall))
+        }
+    }
+
+    private fun showPaused(paused: Boolean) {
+        element.toggle("is-operator-paused", paused)
+        pauseButton?.setAttribute("aria-label", if (paused) "Resume booth run" else "Pause booth run")
+        pauseButton?.setAttribute("aria-pressed", paused.toString())
+        pauseLabel?.textContent = if (paused) "Resume" else "Pause"
+        pauseSymbol?.textContent = if (paused) "▶" else "Ⅱ"
+        if (paused) pauseCurtain?.removeAttribute("hidden") else pauseCurtain?.setAttribute("hidden", "")
+        for (selector in listOf(".brief", ".stage")) {
+            val part = element.querySelector(selector)
+            if (paused) part?.setAttribute("inert", "") else part?.removeAttribute("inert")
+        }
+        val phase = session?.phase
+        panels.forEach { panel ->
+            panel.available(!paused && phase is Phase.Deciding && panel.player !in phase.calls)
+        }
+    }
+
+    /** Keep a heartbeat while paused; use the frozen active clock, not the heartbeat's wall clock. */
+    private fun samplePaused(now: Long) {
+        val current = session
+        if (current == null) {
+            val left = (countdownMs - (now - createdAt)).coerceAtLeast(1)
+            live?.sample(players, "paused-start", 0, ceil(left / 1000.0).toInt(), 0)
+            return
+        }
+        val seconds = ceil(current.remainingMs(now) / 1000.0).toInt()
+        val scores = current.scores.map { it.score }
+        when (val phase = current.phase) {
+            is Phase.Deciding -> live?.sample(players, "paused-call", phase.number + 1, seconds, phase.calls.size, scores)
+            is Phase.Reveal -> live?.sample(players, "paused-reveal", phase.number + 1, seconds, 0, scores)
+            else -> Unit
+        }
     }
 
     private fun leaveAbandonedRun(current: Session, now: Long): Boolean {
@@ -308,11 +395,12 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     private fun finish(current: Session) {
-        live?.sample(players, "final", 0, 0, 0)
+        live?.sample(players, "final", 0, 0, 0, current.scores.map { it.score })
         timeText.textContent = clock(0)
         timeFill.style.width = "0%"
         panels.forEach { it.close() }
         duelExit?.disabled = true
+        pauseButton?.disabled = true
         if (demo) {
             app.showTitle()
             return
@@ -348,8 +436,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         }
         val phase = current.phase
         when (phase) {
-            is Phase.Deciding -> live?.sample(players, "call", phase.number + 1, seconds, phase.calls.size)
-            is Phase.Reveal -> live?.sample(players, "reveal", phase.number + 1, seconds, 0)
+            is Phase.Deciding -> live?.sample(players, "call", phase.number + 1, seconds, phase.calls.size, current.scores.map { it.score })
+            is Phase.Reveal -> live?.sample(players, "reveal", phase.number + 1, seconds, 0, current.scores.map { it.score })
             else -> Unit
         }
         if (phase is Phase.Deciding) {
@@ -490,9 +578,11 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             }
         }
 
-        fun close() {
-            buttons.forEach { it.disabled = true }
+        fun available(canChoose: Boolean) {
+            buttons.forEach { it.disabled = !interactive || !canChoose }
         }
+
+        fun close() = available(false)
 
         fun time(share: Double) {
             fill.style.width = "${share.coerceIn(0.0, 100.0)}%"

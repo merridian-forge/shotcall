@@ -35,7 +35,7 @@ class SpectatorScreen(private val app: App) : Screen {
 
         add("section", "arena-panel live-arena") {
             add("h2", text = "Live run")
-            live = LiveArenaBoard(add("p", "live-arena-state"))
+            live = LiveArenaBoard(add("div", "live-arena-body"))
         }
 
         add("div", "spectator-layout") {

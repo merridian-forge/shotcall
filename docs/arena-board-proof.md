@@ -1,6 +1,6 @@
 # Arena board: give the audience a clear result
 
-Open the game in one tab and the same base URL with `?spectator=1` in another tab in the **same browser profile**. Complete a Duel on the play tab. The board updates without refresh; it labels both seats and shows the winner in words, not only in color. An abandoned run does not create a result, and a signed Solo score updates the separate leaderboard. The board does not display in-progress player positions or scores, and two different website origins or devices do not share results.
+Open the game in one tab and the same base URL with `?spectator=1` in another tab in the **same browser profile**. Complete a Duel on the play tab. The board updates without refresh; it labels both seats and shows the winner in words, not only in color. An abandoned run does not create a result, and a signed Solo score updates the separate leaderboard. This historical report covers the completed-result board; the later live-score candidate described in [Live scoreboard protocol](live-arena-night-proof.md) is a separate, local stand-mode feature. It still does not display current player positions or choices. Different website origins or devices do not share results.
 
 ## What changed
 

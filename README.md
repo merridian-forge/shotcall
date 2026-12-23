@@ -38,15 +38,21 @@ See the [route practice replay](docs/clock-flip-practice.md).
 ### At an event booth
 
 Open the game with `?booth=1` on the end of its URL. The front page shows **Booth mode**.
-In booth mode, a solo or duel run with no accepted answer for 12 seconds returns to the front page without saving a score. Regular web visitors are not sent into the attract demo or returned early for inactivity.
+In booth mode, a solo or duel run with no accepted answer for 12 active seconds returns to the front page without saving a score. Regular web visitors are not sent into the attract demo or returned early for inactivity.
 Either duel player's accepted answer keeps the run active. The attract demo, normal buzzer and ordinary play are unchanged.
+In the standalone booth, the operator can use **Pause** during countdown, a choice, or its explanation. Both the match and decision clocks stop; player inputs are disabled and tactical information is covered. **Resume** continues the same run with the original committed scores and locked choices. Paused wall time does not count towards the idle timeout or speed bonus. **Quit** still discards an unfinished run. This is a supervised local control, not a protected operator account; leaving the game tab remains abandonment.
 
 See the [20-turn booth endurance report](docs/booth-endurance.md) and the [first-visitor viewport checks](docs/first-visitor-viewport.md).
 
-Choose **Open spectator board (new tab)** on the front page, or open a second tab at `?spectator=1` from the exact same game origin. You can move the **Arena board** tab to a second screen on the same device:
-its featured result updates after a completed Duel, and signed Solo scores fill the separate
-leaderboard. No refresh or account is required. This is a read-only second display for the
-same browser profile, not a network feed or current-round telemetry. See the [Arena board checks](docs/arena-board-proof.md).
+In a standalone game, choose **Open stand mode (new tab)**, then open the live spectator
+board **before** starting a match. Keep the game visible on its screen. The **Arena board** tab can
+sit on a second screen on the same device, in the same browser profile and exact origin. It shows
+the current match phase, time remaining and each player's committed score, including an explicit PAUSED state with frozen totals. The live display does
+not reveal the current choice, correct call, scenario, or unsaved player identifier. A run ends on
+the game tab; leaving it clears the live state, while only completed Duel results and signed Solo
+scores appear in the separate records. This is a read-only local display, not a network feed.
+Regular play and embedded play do not broadcast live. See the [Arena board checks](docs/arena-board-proof.md)
+and [live scoreboard protocol](docs/live-arena-night-proof.md).
 
 ## Build and run
 
