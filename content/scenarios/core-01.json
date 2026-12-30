@@ -204,7 +204,7 @@
       "economy": "full",
       "tools": ["smoke"],
       "prompt": "Relay armed North. Three defenders gather in the Control room.",
-      "calls": ["Push into the Control room", "Spread out and cross the pad", "All three hide on the pad"],
+      "calls": ["Push into the Control room", "Hold three separate angles", "All three hide on the pad"],
       "best": 1,
       "play": [{ "from": "north-pad", "to": "north-pad" }, { "from": "north-back", "to": "north-back" }, { "from": "north-lane", "to": "north-lane" }],
       "why": "They must enter and disarm within 38 s: spread angles make them fight two directions at once.",

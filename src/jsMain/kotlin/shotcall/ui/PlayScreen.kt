@@ -475,7 +475,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         facts.add("span", "chip them") {
             add("span", "chip-label", "Them")
             add("span", "chip-value", s.opponentsAlive.toString())
-            if (s.opponentsUnlocated > 0) add("span", "chip-note", "${s.opponentsUnlocated} not located")
+            if (s.opponentsUnlocated > 0) add("span", "chip-note", "${s.opponentsUnlocated} not seen")
         }
         when (s.economy) {
             Economy.ECO -> facts.add("span", "chip warn", "Cheap loadouts")

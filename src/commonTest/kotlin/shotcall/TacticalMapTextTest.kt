@@ -21,9 +21,31 @@ class TacticalMapTextTest {
         )
         assertEquals(
             "Relay: armed, Pad. Your team: Lane: 2 (1 low health). Opponents seen: Back: 1. " +
-                "Opponents last seen: Pad: 1. Unlocated opponents: 1.",
+                "Opponents last seen: Pad: 1. Opponents not seen now: 2 (1 with no marker).",
             smallMap.tacticalMapText(round),
         )
+    }
+
+    @Test
+    fun all_shipped_last_seen_markers_are_counted_as_not_currently_seen() {
+        val scenarios = shotcall.content.Library.scenarios.associateBy { it.id }
+        val expected = mapOf(
+            "one-is-not-an-attack" to 4,
+            "watch-the-drop" to 3,
+            "light-loadouts-in-pairs" to 5,
+            "peek-the-disarm" to 1,
+        )
+        assertEquals(expected.keys, scenarios.values.filter { round -> round.them.any { !it.seen } }.map { it.id }.toSet())
+        expected.forEach { (id, count) ->
+            val round = scenarios.getValue(id)
+            assertEquals(count, round.opponentsUnlocated, id)
+            assertTrue("Opponents not seen now: $count" in shotcall.content.Library.map.tacticalMapText(round), id)
+        }
+        val staleRelay = setOf("one-is-not-an-attack", "light-loadouts-in-pairs")
+        assertEquals(staleRelay, scenarios.values.filter { it.relayLastSeen }.map { it.id }.toSet())
+        staleRelay.forEach { id ->
+            assertTrue(shotcall.content.Library.map.tacticalMapText(scenarios.getValue(id)).startsWith("Relay: carried, last seen at Loading dock."))
+        }
     }
 
     @Test

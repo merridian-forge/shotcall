@@ -68,6 +68,14 @@ class ContentTest {
     }
 
     @Test
+    fun crossfire_call_describes_the_actual_hold_play() {
+        val round = Library.scenarios.single { it.id == "crossfire-after-plant" }
+        assertEquals("Hold three separate angles", round.calls[round.best])
+        assertEquals(3, round.play.size)
+        assertTrue(round.play.all { it.holds })
+    }
+
+    @Test
     fun validScenarioHasNoProblem() {
         assertEquals(emptyList(), problems { it })
     }

@@ -15,11 +15,14 @@ internal fun GameMap.tacticalMapText(scenario: Scenario): String {
         RelayState.ARMED -> "armed"
     }
     val relayZone = relay.zone?.let { zone(it)?.name ?: it } ?: "location not shown"
-    return "Relay: $relayState, $relayZone. " +
+    val relayLocation = if (scenario.relayLastSeen) "last seen at $relayZone" else relayZone
+    return "Relay: $relayState, $relayLocation. " +
         "Your team: ${names(scenario.us)}. " +
         "Opponents seen: ${names(scenario.them.filter { it.seen })}. " +
         "Opponents last seen: ${names(scenario.them.filterNot { it.seen })}. " +
-        if (scenario.opponentsUnlocated > 0) "Unlocated opponents: ${scenario.opponentsUnlocated}." else ""
+        if (scenario.opponentsUnlocated > 0)
+            "Opponents not seen now: ${scenario.opponentsUnlocated} (${scenario.opponentsWithoutMarker} with no marker)."
+        else ""
 }
 
 /** Undirected corridor labels from the same edges the canvas draws, not suggested routes. */

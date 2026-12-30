@@ -82,7 +82,13 @@ data class Scenario(
     val difficulty: Int,
 ) {
     val opponentsAlive: Int get() = themAlive ?: them.size
-    val opponentsUnlocated: Int get() = (opponentsAlive - them.size).coerceAtLeast(0)
+    /** Alive opponents not currently seen, including those with only a last-known marker. */
+    val opponentsUnlocated: Int get() = (opponentsAlive - them.count { it.seen }).coerceAtLeast(0)
+    val opponentsWithoutMarker: Int get() = (opponentsAlive - them.size).coerceAtLeast(0)
+
+    /** The defense knows a carried relay's location only as a last sighting when all its carrier-zone markers are stale. */
+    val relayLastSeen: Boolean get() = side == Side.DEFENSE && relay.state == RelayState.CARRIED &&
+        them.any { it.zone == relay.zone } && them.none { it.zone == relay.zone && it.seen }
 }
 
 @Serializable

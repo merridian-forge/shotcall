@@ -432,8 +432,8 @@ class MapView(
             val x = px(zone.x) + (index % perRow - (inRow - 1) / 2.0) * step
             val y = centreY + (row - (rows - 1) / 2.0) * step
             if (mine) own(x, y, radius, marker) else opponent(x, y, radius, marker)
-            if (carriedHere && !carrierDrawn && mine == carrierIsOurs) {
-                hexagon(x + radius * 0.95, y - radius * 0.95, radius * 0.62, filled = true)
+            if (carriedHere && !carrierDrawn && mine == carrierIsOurs && (mine || marker.seen || scenario.relayLastSeen)) {
+                hexagon(x + radius * 0.95, y - radius * 0.95, radius * 0.62, filled = !scenario.relayLastSeen)
                 carrierDrawn = true
             }
         }
@@ -640,10 +640,19 @@ class MapView(
         if (filled) {
             context.fillStyle = Ink.RELAY
             glowing(Ink.RELAY) { context.fill() }
+            context.lineWidth = 2.0
+            context.strokeStyle = Ink.OUTLINE
+            context.stroke()
+        } else {
+            // Same map convention as a last-known opponent: unfilled, dashed outline.
+            context.fillStyle = Ink.FLOOR
+            context.fill()
+            context.lineWidth = 1.5
+            context.setLineDash(arrayOf(size * 0.6, size * 0.35))
+            context.strokeStyle = Ink.RELAY
+            context.stroke()
+            context.setLineDash(emptyArray())
         }
-        context.lineWidth = 2.0
-        context.strokeStyle = Ink.OUTLINE
-        context.stroke()
     }
 
     private fun relayTag(text: String, x: Double, y: Double, size: Double) {
