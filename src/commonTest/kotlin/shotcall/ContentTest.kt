@@ -68,6 +68,45 @@ class ContentTest {
     }
 
     @Test
+    fun timesQuotedInTheCore04ReasonsMatchTheMap() {
+        val map = Library.map
+        val rules = map.rules
+        // one-second-short: one second too slow, so saving is right.
+        assertEquals(15, map.travelSeconds("link", "south-pad")!! + rules.disarmSeconds)
+        // hurt-last-one: 5 s to spare on a 20 s fuse.
+        assertEquals(15, map.travelSeconds("link", "north-pad")!! + rules.disarmSeconds)
+        // retake-as-three: the last one to the Coolant room, then the pad and the disarm.
+        assertEquals(13, map.travelSeconds("north-pad", "south-back"))
+        assertEquals(23, 13 + map.travelSeconds("south-back", "south-pad")!! + rules.disarmSeconds)
+        // split-their-stack: South is armed before the North three can follow.
+        assertEquals(7, map.travelSeconds("mid", "south-pad"))
+        assertTrue(map.travelSeconds("mid", "south-pad")!! + rules.armSeconds < map.travelSeconds("north-pad", "south-pad")!!)
+        // step-up-to-trade
+        assertEquals(3, map.travelSeconds("north-back", "north-pad"))
+        // closest-takes-the-relay: 18 s from the Loading dock, 21 s from the Catwalk.
+        assertEquals(18, map.travelSeconds("att-spawn", "mid")!! + map.travelSeconds("mid", "north-pad")!! + rules.armSeconds)
+        assertEquals(21, map.travelSeconds("north-lane", "mid")!! + map.travelSeconds("mid", "north-pad")!! + rules.armSeconds)
+        // one-second-spare: both pads are 14 s from the Loading dock.
+        assertEquals(14, map.travelSeconds("att-spawn", "north-pad"))
+        assertEquals(14, map.travelSeconds("att-spawn", "south-pad"))
+        // arm-before-they-arrive
+        assertEquals(9, map.travelSeconds("north-lane", "north-pad")!! + rules.armSeconds)
+        assertEquals(13, map.travelSeconds("south-back", "north-pad"))
+        // retake-the-quiet-way
+        assertEquals(8, map.route(Move("link", "south-pad", via = "south-back"))!!.seconds)
+        assertEquals(14, map.route(Move("link", "south-pad", via = "mid"))!!.seconds)
+        // stop-the-disarm: a disarm started now beats a 9 s fuse.
+        assertTrue(rules.disarmSeconds < 9)
+    }
+
+    @Test
+    fun theGameShipsAHardEnd() {
+        val hard = Library.scenarios.count { it.difficulty == 3 }
+        assertTrue(hard >= 7, "only $hard difficulty-3 situations")
+        assertTrue(Library.scenarios.size >= 54)
+    }
+
+    @Test
     fun crossfire_call_describes_the_actual_hold_play() {
         val round = Library.scenarios.single { it.id == "crossfire-after-plant" }
         assertEquals("Hold three separate angles", round.calls[round.best])

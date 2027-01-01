@@ -1,0 +1,597 @@
+{
+  "pack": "core-04",
+  "map": "foundry",
+  "scenarios": [
+    {
+      "id": "one-second-short",
+      "side": "defense",
+      "clock": 14,
+      "relay": {
+        "state": "armed",
+        "zone": "south-pad"
+      },
+      "us": [
+        {
+          "zone": "link"
+        },
+        {
+          "zone": "north-pad"
+        }
+      ],
+      "them": [
+        {
+          "zone": "south-pad"
+        }
+      ],
+      "themAlive": 2,
+      "prompt": "Relay armed on South pad, 14 s on the fuse. You hold the Control room and North pad.",
+      "calls": [
+        "Control room player runs it",
+        "Both save for next round",
+        "Both run South together"
+      ],
+      "best": 1,
+      "play": [
+        {
+          "from": "link",
+          "to": "def-spawn"
+        },
+        {
+          "from": "north-pad",
+          "to": "def-spawn"
+        }
+      ],
+      "why": "From the Control room: 8 s to South pad, 7 s to disarm. That is 15 s, one more than the fuse has left. Save both.",
+      "tags": [
+        "time",
+        "economy",
+        "retake"
+      ],
+      "difficulty": 3
+    },
+    {
+      "id": "hurt-last-one",
+      "side": "defense",
+      "clock": 20,
+      "relay": {
+        "state": "armed",
+        "zone": "north-pad"
+      },
+      "us": [
+        {
+          "zone": "link"
+        }
+      ],
+      "them": [
+        {
+          "zone": "north-pad",
+          "low": true
+        }
+      ],
+      "themAlive": 1,
+      "prompt": "One against one. Relay armed North, 20 s on the fuse. The last attacker is hurt.",
+      "calls": [
+        "Win the duel, then disarm",
+        "Disarm and hope",
+        "Save for next round"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "link",
+          "to": "north-pad"
+        }
+      ],
+      "why": "8 s to the pad and 7 s to disarm leaves 5 s to spare. A hurt attacker is a duel you can win: fight first, then disarm.",
+      "tags": [
+        "clutch",
+        "retake",
+        "time"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "retake-as-three",
+      "side": "defense",
+      "clock": 35,
+      "relay": {
+        "state": "armed",
+        "zone": "south-pad"
+      },
+      "us": [
+        {
+          "zone": "north-pad"
+        },
+        {
+          "zone": "link"
+        },
+        {
+          "zone": "def-spawn"
+        }
+      ],
+      "them": [
+        {
+          "zone": "south-pad"
+        },
+        {
+          "zone": "south-pad"
+        }
+      ],
+      "themAlive": 2,
+      "prompt": "Relay armed South, 35 s on the fuse. Three of you, spread North, Control room, Office.",
+      "calls": [
+        "Meet in Coolant room, then enter",
+        "Run in as each one arrives",
+        "Save for next round"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "north-pad",
+          "to": "south-pad",
+          "via": "south-back"
+        },
+        {
+          "from": "link",
+          "to": "south-pad",
+          "via": "south-back"
+        },
+        {
+          "from": "def-spawn",
+          "to": "south-pad",
+          "via": "south-back"
+        }
+      ],
+      "why": "The last one reaches the Coolant room in 13 s, then 3 s to the pad and 7 to disarm: 23 of 35 s. Time to enter as three.",
+      "tags": [
+        "retake",
+        "numbers",
+        "time"
+      ],
+      "difficulty": 3
+    },
+    {
+      "id": "split-their-stack",
+      "side": "attack",
+      "clock": 30,
+      "relay": {
+        "state": "carried",
+        "zone": "mid"
+      },
+      "us": [
+        {
+          "zone": "mid"
+        },
+        {
+          "zone": "mid"
+        },
+        {
+          "zone": "mid"
+        },
+        {
+          "zone": "north-lane"
+        },
+        {
+          "zone": "north-lane"
+        }
+      ],
+      "them": [
+        {
+          "zone": "north-pad"
+        },
+        {
+          "zone": "north-pad"
+        },
+        {
+          "zone": "north-pad"
+        },
+        {
+          "zone": "south-pad"
+        }
+      ],
+      "themAlive": 5,
+      "prompt": "Three defenders seen North, one South. The relay and three of you are in the Crane hall.",
+      "calls": [
+        "Crane hall hits South, lane holds",
+        "All five hit North",
+        "All regroup in the Crane hall"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "mid",
+          "to": "south-pad"
+        },
+        {
+          "from": "north-lane",
+          "to": "north-lane"
+        }
+      ],
+      "why": "Three North leaves at most two South: 7 s from the Crane hall. The Catwalk pair keeps the North three from leaving.",
+      "tags": [
+        "information",
+        "numbers",
+        "rotate"
+      ],
+      "difficulty": 3
+    },
+    {
+      "id": "stall-four-seconds",
+      "side": "attack",
+      "clock": 18,
+      "relay": {
+        "state": "armed",
+        "zone": "north-pad"
+      },
+      "us": [
+        {
+          "zone": "north-pad"
+        },
+        {
+          "zone": "north-back"
+        }
+      ],
+      "them": [
+        {
+          "zone": "link"
+        },
+        {
+          "zone": "link"
+        },
+        {
+          "zone": "link"
+        }
+      ],
+      "themAlive": 3,
+      "prompt": "Relay armed North, 18 s on the fuse. Three defenders gather in the Control room.",
+      "calls": [
+        "Chase them into Control room",
+        "Hold cover and stall them",
+        "Leave the pad to save"
+      ],
+      "best": 1,
+      "play": [
+        {
+          "from": "north-pad",
+          "to": "north-pad"
+        },
+        {
+          "from": "north-back",
+          "to": "north-back"
+        }
+      ],
+      "why": "They need 8 s to reach the pad and 7 to disarm: 15 of 18. Cost them 4 s and the fuse wins. No need to chase.",
+      "tags": [
+        "post-plant",
+        "time"
+      ],
+      "difficulty": 3
+    },
+    {
+      "id": "step-up-to-trade",
+      "side": "defense",
+      "clock": 55,
+      "relay": {
+        "state": "carried",
+        "zone": "north-lane"
+      },
+      "us": [
+        {
+          "zone": "north-pad"
+        },
+        {
+          "zone": "link"
+        }
+      ],
+      "them": [
+        {
+          "zone": "north-lane"
+        },
+        {
+          "zone": "north-lane"
+        }
+      ],
+      "themAlive": 5,
+      "prompt": "Two attackers with the relay on the Catwalk. You hold North pad and the Control room.",
+      "calls": [
+        "Control room player steps up",
+        "Stay spread for information",
+        "Pad player falls back alone"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "link",
+          "to": "north-back"
+        }
+      ],
+      "why": "The Control room is 8 s from the pad: too far to trade. The Furnace is 3 s away, close enough to fight as two.",
+      "tags": [
+        "trade",
+        "numbers"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "keep-the-gear",
+      "side": "attack",
+      "clock": 20,
+      "relay": {
+        "state": "carried",
+        "zone": "south-lane"
+      },
+      "us": [
+        {
+          "zone": "south-lane",
+          "low": true
+        }
+      ],
+      "them": [
+        {
+          "zone": "south-pad"
+        },
+        {
+          "zone": "south-pad"
+        },
+        {
+          "zone": "south-pad"
+        }
+      ],
+      "themAlive": 3,
+      "prompt": "You are alone and hurt in the Tunnel with the relay. Three defenders hold South pad.",
+      "calls": [
+        "Go for the plant anyway",
+        "Hide and keep your gear",
+        "Rotate to North pad"
+      ],
+      "best": 1,
+      "play": [
+        {
+          "from": "south-lane",
+          "to": "att-spawn"
+        }
+      ],
+      "why": "One hurt player against three on the pad, and North is 18 s away. Keep the gear: it pays for the next round.",
+      "tags": [
+        "economy",
+        "numbers"
+      ],
+      "difficulty": 1
+    },
+    {
+      "id": "closest-takes-the-relay",
+      "side": "attack",
+      "clock": 25,
+      "relay": {
+        "state": "dropped",
+        "zone": "mid"
+      },
+      "us": [
+        {
+          "zone": "att-spawn"
+        },
+        {
+          "zone": "north-lane"
+        },
+        {
+          "zone": "north-lane"
+        },
+        {
+          "zone": "south-lane"
+        }
+      ],
+      "them": [
+        {
+          "zone": "south-pad"
+        },
+        {
+          "zone": "south-pad"
+        }
+      ],
+      "themAlive": 3,
+      "prompt": "The relay lies in the Crane hall, 25 s left. Two defenders seen on South pad.",
+      "calls": [
+        "Loading dock player takes it",
+        "Catwalk pair goes back for it",
+        "Leave it, hunt for kills"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "att-spawn",
+          "to": "north-pad",
+          "via": "mid"
+        },
+        {
+          "from": "north-lane",
+          "to": "north-pad"
+        }
+      ],
+      "why": "The relay is 8 s from the Loading dock, then 6 s to North pad and 4 to arm: 18 of 25 s. From the Catwalk it is 21.",
+      "tags": [
+        "time",
+        "rotate"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "one-second-spare",
+      "side": "attack",
+      "clock": 19,
+      "relay": {
+        "state": "carried",
+        "zone": "att-spawn"
+      },
+      "us": [
+        {
+          "zone": "att-spawn"
+        },
+        {
+          "zone": "att-spawn"
+        },
+        {
+          "zone": "att-spawn"
+        },
+        {
+          "zone": "att-spawn"
+        },
+        {
+          "zone": "att-spawn"
+        }
+      ],
+      "them": [],
+      "themAlive": 5,
+      "prompt": "All five still in the Loading dock with the relay. 19 s left, nobody seen yet.",
+      "calls": [
+        "Hit North pad now",
+        "Take Crane hall, then decide",
+        "Fake South, then go North"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "att-spawn",
+          "to": "north-pad"
+        }
+      ],
+      "why": "Either pad is 14 s away and arming takes 4: 18 of 19 s. One second to spare, so no stop and no fake.",
+      "tags": [
+        "time"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "retake-the-quiet-way",
+      "side": "defense",
+      "clock": 25,
+      "relay": {
+        "state": "armed",
+        "zone": "south-pad"
+      },
+      "us": [
+        {
+          "zone": "link"
+        },
+        {
+          "zone": "link"
+        },
+        {
+          "zone": "link"
+        }
+      ],
+      "them": [
+        {
+          "zone": "south-pad"
+        },
+        {
+          "zone": "south-pad"
+        },
+        {
+          "zone": "mid",
+          "seen": false
+        }
+      ],
+      "themAlive": 3,
+      "prompt": "Relay armed South, 25 s on the fuse. One attacker was last seen in the Crane hall.",
+      "calls": [
+        "Go in through Coolant room",
+        "Go in through Crane hall",
+        "Split between both ways"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "link",
+          "to": "south-pad",
+          "via": "south-back"
+        }
+      ],
+      "why": "The Coolant room is 8 s and away from the one last seen in the Crane hall. The Crane hall is 14 s and walks into them.",
+      "tags": [
+        "retake",
+        "information"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "arm-before-they-arrive",
+      "side": "attack",
+      "clock": 15,
+      "relay": {
+        "state": "carried",
+        "zone": "north-lane"
+      },
+      "us": [
+        {
+          "zone": "north-lane"
+        }
+      ],
+      "them": [
+        {
+          "zone": "south-back",
+          "seen": false
+        }
+      ],
+      "themAlive": 1,
+      "prompt": "One against one, 15 s left. The last defender was seen in the Coolant room.",
+      "calls": [
+        "Arm North pad right now",
+        "Hunt the last defender",
+        "Go South where they were"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "north-lane",
+          "to": "north-pad"
+        }
+      ],
+      "why": "North pad is 5 s away and arming takes 4: done in 9 s. From the Coolant room they need 13 s to get there.",
+      "tags": [
+        "clutch",
+        "time"
+      ],
+      "difficulty": 2
+    },
+    {
+      "id": "stop-the-disarm",
+      "side": "attack",
+      "clock": 9,
+      "relay": {
+        "state": "armed",
+        "zone": "south-pad"
+      },
+      "us": [
+        {
+          "zone": "south-back"
+        }
+      ],
+      "them": [
+        {
+          "zone": "south-pad"
+        }
+      ],
+      "themAlive": 1,
+      "prompt": "Relay armed South, 9 s on the fuse. The last defender starts to disarm it.",
+      "calls": [
+        "Stop the disarm now",
+        "Wait for the fuse",
+        "Save your gear"
+      ],
+      "best": 0,
+      "play": [
+        {
+          "from": "south-back",
+          "to": "south-pad"
+        }
+      ],
+      "why": "A disarm takes 7 s and the fuse has 9: started now, it finishes first. Waiting loses the round; stop it from 3 s away.",
+      "tags": [
+        "post-plant",
+        "clutch",
+        "time"
+      ],
+      "difficulty": 2
+    }
+  ]
+}

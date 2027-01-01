@@ -24,7 +24,7 @@ claim that Junie performed the independent regression work.
 1. **Rules first, as testable code.** The session never reads the clock: every call receives the
    current time as an argument, so a whole 75-second run can be replayed to the millisecond in a
    unit test. The agent wrote the engine (`src/commonMain/kotlin/shotcall/game`) against that rule.
-2. **Content as data, checked like code.** The 42 situations live in `content/scenarios/*.json`.
+2. **Content as data, checked like code.** The 54 situations live in `content/scenarios/*.json`.
    A Gradle task embeds them, and `PackValidator` plus the content tests check what actually ships:
    zones that exist on the map, travel times that match the map, clocks that make sense.
 3. **An agent's code is reviewed by a tool that did not write it.** This is where IntelliJ IDEA
