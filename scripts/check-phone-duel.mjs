@@ -27,7 +27,30 @@ const phoneA = await (await engine(engineA)).newContext(profile(process.env.DEVI
 const phoneB = await (await engine(engineB)).newContext(profile(process.env.DEVICE_B, engineB));
 console.log('phone A', engineA, process.env.DEVICE_A || '390x844', '| phone B', engineB, process.env.DEVICE_B || '390x844');
 const errors = [];
-const watch = (p, n) => { p.on('pageerror', e => errors.push(n + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(n + ': ' + m.text()); }); };
+const watch = (p, n) => {
+  p.on('pageerror', e => errors.push(n + ': ' + e.message));
+  p.on('console', m => {
+    if (m.type() === 'error') errors.push(n + ': ' + m.text());
+    else if (/^(csp|rtc) /.test(m.text())) console.log(n + ' ' + m.text());
+  });
+};
+// With DEBUG_RTC=1 each page reports CSP violations and its WebRTC candidates and states.
+const debugRtc = () => {
+  document.addEventListener('securitypolicyviolation', e => console.log('csp', e.violatedDirective, e.blockedURI, e.sourceFile, e.lineNumber, (e.sample || '').slice(0, 80)));
+  const Base = window.RTCPeerConnection;
+  if (!Base) return;
+  window.RTCPeerConnection = function (...args) {
+    const pc = new Base(...args);
+    pc.addEventListener('icecandidate', e => e.candidate && console.log('rtc candidate', e.candidate.candidate));
+    pc.addEventListener('iceconnectionstatechange', () => console.log('rtc ice', pc.iceConnectionState));
+    pc.addEventListener('connectionstatechange', () => console.log('rtc connection', pc.connectionState));
+    const remote = pc.setRemoteDescription.bind(pc);
+    pc.setRemoteDescription = d => { console.log('rtc remote', JSON.stringify(d && d.sdp).slice(0, 600)); return remote(d).catch(err => { console.log('rtc remote failed', err.message); throw err; }); };
+    return pc;
+  };
+  window.RTCPeerConnection.prototype = Base.prototype;
+};
+if (process.env.DEBUG_RTC) { await phoneA.addInitScript(debugRtc); await phoneB.addInitScript(debugRtc); }
 async function qr(page) {
   const c = page.locator('canvas.pair-qr');
   await c.waitFor({ timeout: 15000 });

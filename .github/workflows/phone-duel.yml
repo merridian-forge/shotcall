@@ -58,6 +58,7 @@ jobs:
           ENGINE_B: ${{ matrix.b }}
           DEVICE_A: ${{ matrix.da }}
           DEVICE_B: ${{ matrix.db }}
+          DEBUG_RTC: "1"
         run: mkdir -p build && node scripts/check-phone-duel.mjs
       - uses: actions/upload-artifact@v4
         if: always()
