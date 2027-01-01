@@ -1,0 +1,67 @@
+name: Phone duel
+
+# Plays a whole duel between two browser engines joined by WebRTC, the way two phones would be:
+# QR codes decoded with jsQR, 22 rounds, identical scores on both phones, rematch, and a rival who quits.
+# WebKit is the engine of Safari on iPhone, so the webkit runs stand for an iPhone.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  duel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { a: chromium, b: chromium, da: "Pixel 7", db: "Galaxy S24" }
+          - { a: webkit, b: webkit, da: "iPhone 15", db: "iPhone 14" }
+          - { a: chromium, b: webkit, da: "Pixel 7", db: "iPhone 15" }
+          - { a: webkit, b: chromium, da: "iPhone 15", db: "Pixel 7" }
+          - { a: firefox, b: chromium, da: "", db: "Pixel 7" }
+    name: ${{ matrix.a }} host, ${{ matrix.b }} guest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: ./gradlew jsBrowserDistribution
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and jsQR
+        run: |
+          mkdir -p "$RUNNER_TEMP/duel" && cd "$RUNNER_TEMP/duel"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1 jsqr@1
+          npx playwright install --with-deps ${{ matrix.a }} ${{ matrix.b }}
+      - name: Serve the build
+        run: |
+          cd build/dist/js/productionExecutable
+          python3 -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8765/ > /dev/null && break; sleep 0.5; done
+      - name: Play the duel
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/duel
+          JSQR_DIR: ${{ runner.temp }}/duel
+          ENGINE_A: ${{ matrix.a }}
+          ENGINE_B: ${{ matrix.b }}
+          DEVICE_A: ${{ matrix.da }}
+          DEVICE_B: ${{ matrix.db }}
+        run: mkdir -p build && node scripts/check-phone-duel.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duel-${{ matrix.a }}-${{ matrix.b }}
+          path: build/phone-duel-*.png
+          if-no-files-found: ignore

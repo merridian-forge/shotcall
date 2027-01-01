@@ -1,15 +1,31 @@
 // Plays a whole duel between two isolated browser profiles joined by WebRTC, as two phones would be.
 // Serve build/dist/js/productionExecutable on BASE first, then:
 //   PLAYWRIGHT_DIR=<dir with node_modules/playwright> JSQR_DIR=<dir with node_modules/jsqr> CHROME=/usr/bin/google-chrome node scripts/check-phone-duel.mjs
+// ENGINE_A / ENGINE_B pick each phone's browser engine (chromium, webkit or firefox; default chromium),
+// DEVICE_A / DEVICE_B a Playwright device profile (default: a 390x844 touch screen).
+// WebKit is the engine of Safari on iPhone, so ENGINE_B=webkit stands for an iPhone guest.
 // Each QR code is decoded with jsQR and must carry exactly the link the page offers.
 import { createRequire } from 'module';
 const require = createRequire((process.env.PLAYWRIGHT_DIR || process.cwd()) + '/node_modules/');
-const { chromium } = require('playwright');
+const playwright = require('playwright');
 const jsQR = createRequire((process.env.JSQR_DIR || process.cwd()) + '/node_modules/')('jsqr');
 const base = process.env.BASE || 'http://127.0.0.1:8765/';
-const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] });
-const phoneA = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
-const phoneB = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+const engines = {};
+async function engine(name) {
+  if (!engines[name]) engines[name] = await playwright[name].launch(name === 'chromium' ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+  return engines[name];
+}
+function profile(device, engineName) {
+  if (!device) return { viewport: { width: 390, height: 844 }, hasTouch: true };
+  const { defaultBrowserType, ...p } = playwright.devices[device];
+  if (engineName === 'firefox') delete p.isMobile;
+  return p;
+}
+const fail = m => { console.error('FAIL:', m); process.exitCode = 1; };
+const engineA = process.env.ENGINE_A || 'chromium', engineB = process.env.ENGINE_B || 'chromium';
+const phoneA = await (await engine(engineA)).newContext(profile(process.env.DEVICE_A, engineA));
+const phoneB = await (await engine(engineB)).newContext(profile(process.env.DEVICE_B, engineB));
+console.log('phone A', engineA, process.env.DEVICE_A || '390x844', '| phone B', engineB, process.env.DEVICE_B || '390x844');
 const errors = [];
 const watch = (p, n) => { p.on('pageerror', e => errors.push(n + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(n + ': ' + m.text()); }); };
 async function qr(page) {
@@ -68,6 +84,12 @@ console.log('host screen:', (await host.locator('main').first().getAttribute('cl
 const hostText = await host.locator('main').first().innerText(); const guestText = await guest.locator('main').first().innerText();
 console.log('HOST RESULT:', hostText.replace(/\s+/g, ' ').slice(0, 300));
 console.log('GUEST RESULT:', guestText.replace(/\s+/g, ' ').slice(0, 300));
+if (rounds < 10) fail('only ' + rounds + ' rounds answered by both phones');
+if (!/duel complete/i.test(hostText) || !/duel complete/i.test(guestText)) fail('a phone did not reach the duel result');
+// Both result screens list the first phone's score first.
+const scores = t => (t.replace(/\s+/g, ' ').match(/\d[\d,]*(?= \d+ of \d+ right calls)/gi) || []).map(x => x.replace(/,/g, ''));
+const hs = scores(hostText), gs = scores(guestText);
+if (hs.length !== 2 || gs.length !== 2 || hs[0] !== gs[0] || hs[1] !== gs[1]) fail('scores differ between phones: ' + hs + ' / ' + gs);
 // Rematch from the guest phone: both phones must start a new run on the same connection.
 await guest.getByRole('button', { name: /Rematch/ }).click();
 await host.locator('main.play.phone-duel').waitFor({ timeout: 8000 });
@@ -75,10 +97,12 @@ await guest.locator('main.play.phone-duel').waitFor({ timeout: 8000 });
 await host.waitForTimeout(5000);
 const p1 = await host.locator('.prompt').textContent(), p2 = await guest.locator('.prompt').textContent();
 console.log('rematch same situation on both:', p1 === p2 && !!p1, p1);
+if (!(p1 === p2 && p1)) fail('rematch did not start the same situation on both phones');
 await host.screenshot({ path: 'build/phone-duel-rematch-host.png' });
 // The host quits: the guest must be told, not left waiting.
 await host.keyboard.press('Escape');
 await guest.locator('.overlay-figure', { hasText: 'Rival left' }).waitFor({ timeout: 8000 });
 console.log('guest saw: Rival left');
 console.log('errors', JSON.stringify(errors));
-await browser.close();
+for (const b of Object.values(engines)) await b.close();
+if (errors.length) fail('page errors');
