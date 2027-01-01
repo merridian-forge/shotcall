@@ -36,6 +36,7 @@ const watch = (p, n) => {
 };
 // With DEBUG_RTC=1 each page reports CSP violations and its WebRTC candidates and states.
 const debugRtc = () => {
+  new MutationObserver(list => list.forEach(r => r.addedNodes.forEach(n => { if (n.nodeName === 'STYLE') console.log('csp style element added', (n.textContent || '').slice(0, 120)); }))).observe(document, { childList: true, subtree: true });
   document.addEventListener('securitypolicyviolation', e => console.log('csp', e.violatedDirective, e.blockedURI, e.sourceFile, e.lineNumber, (e.sample || '').slice(0, 80)));
   const Base = window.RTCPeerConnection;
   if (!Base) return;
@@ -91,7 +92,8 @@ while (Date.now() < deadline) {
   const enabled = await guest.locator('.calls button.call:not([disabled])').count();
   if (hp && hp === gp && enabled === 3 && !picks.includes(hp)) {
     picks.push(hp); rounds++;
-    await guest.locator('.calls button.call').nth(rounds % 3).tap();
+    // The round may close between the check and the tap: a late tap is simply lost, as on a phone.
+    await guest.locator('.calls button.call').nth(rounds % 3).tap({ timeout: 2000 }).catch(() => {});
     await host.waitForTimeout(150);
     await host.keyboard.press(String(1 + (rounds + 1) % 3));
     if (rounds === 3) { await host.waitForTimeout(500); await host.screenshot({ path: 'build/phone-duel-duel-host.png' }); await guest.screenshot({ path: 'build/phone-duel-duel-guest.png' }); }
