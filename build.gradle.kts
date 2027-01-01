@@ -88,6 +88,10 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             }
         }
+        jsMain.dependencies {
+            // Draws the pairing codes of the two-phone duel. MIT licence, no dependencies of its own.
+            implementation(npm("qrcode-generator", "1.4.4"))
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

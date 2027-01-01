@@ -35,6 +35,24 @@ original short decision, then follow up to four authored situations. A route bre
 shows the actual map's corridor times and objective time after each answer. It never writes a score or alters a match.
 See the [route practice replay](docs/clock-flip-practice.md).
 
+### Duel on two phones
+
+Choose **Duel on two phones** (or press `P`) on the front page. No account, room code or game server is involved:
+
+1. The first phone shows a code. The second phone scans it with its ordinary camera app, which opens Shotcall ready to join.
+2. The second phone then shows its own code. The first phone scans it with its camera and goes back to its Shotcall tab.
+   The link the camera opens hands the code to that waiting tab in the same browser. **Share link instead** and a paste field cover a phone without a camera or a laptop.
+3. Both phones count down and play the same situations. Each phone has its own three calls; the faster right call scores more.
+   **Rematch** on either phone starts another run on the same connection. If one phone leaves, the other says so and keeps no result.
+
+The phones talk to each other directly over a WebRTC data channel. The codes carry only what that
+connection needs (about 160 characters). The first phone runs the match and decides which calls count; the second
+replays exactly what it reports, so both screens always show the same calls and scores.
+Both phones need to reach each other: the same Wi-Fi, or one phone's hotspot, works best. A public STUN address
+(`stun.l.google.com`) is offered so phones on different networks can still try; a venue Wi-Fi that isolates its
+clients can block a duel, and the hotspot is the fallback. The one-screen duel and solo play are unchanged and stay fully offline.
+See the [phone duel checks](docs/phone-duel.md).
+
 ### At an event booth
 
 Open the game with `?booth=1` on the end of its URL. The front page shows **Booth mode**.

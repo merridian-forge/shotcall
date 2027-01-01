@@ -1989,3 +1989,54 @@ body {
   .operator-enabled .operator-pause { padding: .3em; }
   .operator-pause-curtain { padding: 4em .8em .8em; }
 }
+
+/* Duel on two phones: pairing by camera, then one panel per phone. */
+.pair {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--gap);
+  width: min(100%, 34em);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 40px) 16px;
+  text-align: center;
+}
+.pair-header { display: grid; gap: .4rem; }
+.pair-title {
+  margin: 0;
+  font: 700 clamp(1.7rem, 7vw, 2.6rem) / 1.05 var(--display);
+  text-transform: uppercase;
+}
+.pair-body { display: grid; justify-items: center; gap: var(--gap); width: 100%; }
+.pair-code { display: grid; justify-items: center; gap: .6rem; margin: 0; }
+.pair-qr {
+  width: min(78vw, 320px);
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgb(0 0 0 / .45);
+}
+.pair-help, .pair-next { color: var(--muted); margin: 0; }
+.pair-next { text-align: left; padding-left: 1.2em; display: grid; gap: .3rem; }
+.pair-share { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); }
+.pair-status { margin: 0; font-weight: 600; color: var(--ink); min-height: 1.4em; }
+.pair-paste { display: grid; gap: .35rem; width: 100%; color: var(--muted); font-size: .9em; }
+.pair-paste-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 .8em;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.pair-actions { display: flex; justify-content: center; }
+.title-actions .title-phones { min-height: 44px; white-space: nowrap; }
+/* On a phone duel each phone must still say which score is its own. */
+.play.phone-duel .hud-player .hud-label {
+  display: block;
+  font-size: 0.62em;
+  color: var(--muted);
+}
