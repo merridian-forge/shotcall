@@ -52,6 +52,11 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
             }
         })
         window.addEventListener("pagehide", { _: Event -> sound.stopMusic() })
+        // A pairing link opened in a tab that already shows the game changes only the hash: start over from it.
+        window.addEventListener("hashchange", { _: Event ->
+            val next = window.location.hash
+            if (!spectatorMode && (next.startsWith(Pairing.JOIN) || next.startsWith(Pairing.ANSWER) || next == Pairing.START)) window.location.reload()
+        })
 
         val pending = store.pendingScore
         val hash = window.location.hash
