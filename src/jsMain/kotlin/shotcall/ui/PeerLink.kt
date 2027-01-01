@@ -40,9 +40,12 @@ class PeerLink {
 
     /** Completes the duel the host started. [failed] runs when the answer does not fit the offer. */
     fun accept(answer: Handshake, failed: () -> Unit) {
-        if (connection.remoteDescription != null) return
-        connection.setRemoteDescription(description("answer", answer.toSdp())).catch { _: dynamic -> failed() }
+        // The answer can arrive twice at once (broadcast and storage): only the first one is applied.
+        if (answering || connection.remoteDescription != null) return
+        answering = true
+        connection.setRemoteDescription(description("answer", answer.toSdp())).catch { _: dynamic -> answering = false; failed() }
     }
+    private var answering = false
 
     fun send(text: String) {
         if (open) try { channel.send(text) } catch (_: Throwable) { }

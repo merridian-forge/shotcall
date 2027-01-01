@@ -62,27 +62,41 @@ async function qr(page) {
   if (!decoded || decoded.data !== link) throw new Error('QR does not decode to its link');
   return link;
 }
-const host = await phoneA.newPage(); watch(host, 'host');
-await host.goto(base);
-await host.getByRole('button', { name: /Duel on two phones/ }).click();
-const join = await qr(host);
-console.log('join link', join.length, 'chars');
-await host.screenshot({ path: 'build/phone-duel-pair-host.png' });
-const guest = await phoneB.newPage(); watch(guest, 'guest');
-// The camera may open the code in a tab that already shows the game: only the hash changes.
-await guest.goto(base);
-await guest.goto(join);
-const answer = await qr(guest);
-console.log('answer link', answer.length, 'chars');
-await guest.screenshot({ path: 'build/phone-duel-pair-guest.png' });
-// The first phone's camera opens the answer in a new tab of the same browser.
-const relay = await phoneA.newPage(); watch(relay, 'relay');
-await relay.goto(answer);
-console.log('relay says:', await relay.locator('.pair-title').textContent());
-await relay.close();
-await host.bringToFront();
-await host.locator('main.play.phone-duel').waitFor({ timeout: 15000 });
-await guest.locator('main.play.phone-duel').waitFor({ timeout: 15000 });
+// A pairing whose ICE checks fail shows "could not be reached" on both phones; the players scan again.
+// The check does the same, up to three times, and reports each failed attempt.
+let host, guest;
+for (let attempt = 1; ; attempt++) {
+  host = await phoneA.newPage(); watch(host, 'host');
+  await host.goto(base);
+  await host.getByRole('button', { name: /Duel on two phones/ }).click();
+  const join = await qr(host);
+  console.log('join link', join.length, 'chars');
+  await host.screenshot({ path: 'build/phone-duel-pair-host.png' });
+  guest = await phoneB.newPage(); watch(guest, 'guest');
+  // The camera may open the code in a tab that already shows the game: only the hash changes.
+  await guest.goto(base);
+  await guest.goto(join);
+  const answer = await qr(guest);
+  console.log('answer link', answer.length, 'chars');
+  await guest.screenshot({ path: 'build/phone-duel-pair-guest.png' });
+  // The first phone's camera opens the answer in a new tab of the same browser.
+  const relay = await phoneA.newPage(); watch(relay, 'relay');
+  await relay.goto(answer);
+  console.log('relay says:', await relay.locator('.pair-title').textContent());
+  await relay.close();
+  await host.bringToFront();
+  try {
+    await host.locator('main.play.phone-duel').waitFor({ timeout: 15000 });
+    await guest.locator('main.play.phone-duel').waitFor({ timeout: 15000 });
+    console.log('paired on attempt', attempt);
+    break;
+  } catch (e) {
+    const said = (await host.locator('main').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+    console.log('pairing attempt', attempt, 'did not connect; host says:', said.slice(0, 160));
+    if (attempt === 3) throw e;
+    await host.close(); await guest.close();
+  }
+}
 console.log('both phones in the duel');
 const picks = [];
 let rounds = 0;
