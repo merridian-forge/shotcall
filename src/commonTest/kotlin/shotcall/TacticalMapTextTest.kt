@@ -34,6 +34,8 @@ class TacticalMapTextTest {
             "watch-the-drop" to 3,
             "light-loadouts-in-pairs" to 5,
             "peek-the-disarm" to 1,
+            "retake-the-quiet-way" to 1,
+            "arm-before-they-arrive" to 1,
         )
         assertEquals(expected.keys, scenarios.values.filter { round -> round.them.any { !it.seen } }.map { it.id }.toSet())
         expected.forEach { (id, count) ->
