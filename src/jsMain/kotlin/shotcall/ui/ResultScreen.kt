@@ -9,6 +9,7 @@ import shotcall.game.PlayerTag
 import shotcall.game.DuelRecord
 import shotcall.game.duelClockRecap
 import shotcall.game.RoundReview
+import shotcall.net.DuelMessage
 
 /** Returns to the title when nobody touches the machine for a while, so a booth never stays on a stale screen. */
 internal class IdleExit(private val app: App, private val onExpire: () -> Unit = {}) {
@@ -221,9 +222,24 @@ class ResultScreen(private val app: App, private val score: PlayerScore, rounds:
 }
 
 /** End of a duel: who won, and the two runs side by side. */
-class DuelResultScreen(private val app: App, private val scores: List<PlayerScore>, rounds: List<RoundReview>) : Screen {
+class DuelResultScreen(
+    private val app: App,
+    private val scores: List<PlayerScore>,
+    rounds: List<RoundReview>,
+    /** Set when the duel was played on two phones: names read You and Rival, and Rematch uses the same connection. */
+    private val phone: PhoneSeat? = null,
+) : Screen {
     private val idle = IdleExit(app)
     private lateinit var outcomeHeading: HTMLElement
+    private var rematchButton: org.w3c.dom.HTMLButtonElement? = null
+    private var rivalStatus: HTMLElement? = null
+    private var handedOn = false
+
+    private fun name(index: Int): String = when {
+        phone == null -> "Player ${index + 1}"
+        index == phone.player -> "You"
+        else -> "Rival"
+    }
 
     override val element: HTMLElement = el("main", "result duel-result") {
         val (first, second) = scores
@@ -232,9 +248,10 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
             outcomeHeading = add(
                 "h1", "result-headline",
                 when {
-                    first.score > second.score -> "Player 1 wins"
-                    second.score > first.score -> "Player 2 wins"
-                    else -> "Draw"
+                    first.score == second.score -> "Draw"
+                    phone != null && (first.score > second.score) == (phone.player == 0) -> "You win"
+                    first.score > second.score -> "${name(0)} wins"
+                    else -> "${name(1)} wins"
                 },
             ) { tabIndex = -1 }
         }
@@ -242,7 +259,7 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
             scores.forEachIndexed { index, score ->
                 val other = scores[1 - index]
                 add("div", "duel-column" + if (score.score > other.score) " is-winner" else "") {
-                    add("h2", text = "Player ${index + 1}")
+                    add("h2", text = name(index))
                     add("p", "duel-score", score.score.grouped())
                     add("div", "stats") {
                         stat(score.rightCalls(), "right calls")
@@ -254,7 +271,7 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
         clockFlip(app, rounds)
         roundReview(rounds)
         add("div", "result-actions") {
-            button("primary", onPress = { app.play(2) }) {
+            rematchButton = button("primary", onPress = ::rematch) {
                 add("span", text = "Rematch")
                 add("kbd", text = "Enter")
             }
@@ -263,7 +280,16 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
                 add("kbd", text = "Esc")
             }
         }
-        if (app.publishesStandLive) phoneHandoff()
+        if (phone != null) rivalStatus = add("p", "hint", "Rematch starts on both phones.") { setAttribute("role", "status") }
+        if (app.publishesStandLive && phone == null) phoneHandoff()
+    }
+
+    private fun rematch() {
+        val seat = phone ?: return app.play(2)
+        if (!seat.link.open) return
+        seat.link.send(DuelMessage.encode(DuelMessage.Rematch))
+        handedOn = true
+        app.playPhoneDuel(seat.link, seat.host)
     }
 
     init {
@@ -279,17 +305,39 @@ class DuelResultScreen(private val app: App, private val scores: List<PlayerScor
             element.add("p", "hint", "This duel could not be saved on this device.").setAttribute("role", "status")
         }
         idle.rest()
+        phone?.link?.let { link ->
+            link.onMessage = { text ->
+                when (DuelMessage.decode(text)) {
+                    DuelMessage.Rematch -> if (!handedOn) { handedOn = true; app.playPhoneDuel(link, phone.host) }
+                    DuelMessage.Quit -> rivalLeft()
+                    else -> Unit
+                }
+            }
+            link.onClose = ::rivalLeft
+            if (!link.open) rivalLeft()
+        }
+    }
+
+    private fun rivalLeft() {
+        rematchButton?.disabled = true
+        rivalStatus?.textContent = "The other phone left. Start a new phone duel from the front page."
     }
 
     internal fun focusOutcome() = outcomeHeading.focus()
 
     override fun onKey(event: KeyboardEvent): Boolean = when (event.code) {
-        "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY", "A")) false else true.also { app.play(2) }
+        "Enter", "NumpadEnter" -> if (window.document.activeElement?.tagName in setOf("BUTTON", "SUMMARY", "A")) false else true.also { rematch() }
         "Escape" -> true.also { app.showTitle() }
         else -> false
     }
 
     override fun onActivity(): Unit = idle.rest()
 
-    override fun dispose(): Unit = idle.stop()
+    override fun dispose() {
+        idle.stop()
+        phone?.takeIf { !handedOn }?.link?.let {
+            it.send(DuelMessage.encode(DuelMessage.Quit))
+            it.close()
+        }
+    }
 }

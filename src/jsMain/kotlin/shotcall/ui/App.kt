@@ -54,7 +54,16 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
         window.addEventListener("pagehide", { _: Event -> sound.stopMusic() })
 
         val pending = store.pendingScore
-        if (spectatorMode) {
+        val hash = window.location.hash
+        if (!spectatorMode && (hash.startsWith(Pairing.JOIN) || hash.startsWith(Pairing.ANSWER) || hash == Pairing.START)) {
+            // A pairing code is good once: drop it from the address so a reload cannot replay it.
+            window.history.replaceState(null, "", Pairing.base() + window.location.search)
+            when {
+                hash.startsWith(Pairing.JOIN) -> show(GuestPairScreen(this, Pairing.read(hash, Pairing.JOIN)))
+                hash.startsWith(Pairing.ANSWER) -> show(AnswerRelayScreen(this, Pairing.read(hash, Pairing.ANSWER)))
+                else -> pairPhones()
+            }
+        } else if (spectatorMode) {
             showSpectator()
         } else if (pending != null) {
             try {
@@ -79,6 +88,22 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
 
     fun play(players: Int, demo: Boolean = false): Unit = show(PlayScreen(this, players, demo))
 
+    /** Starts a duel on two phones. From inside an embed, opens the standalone game, where the camera's links land. */
+    fun pairPhones() {
+        if (embedded) {
+            window.open("https://merridian-forge.github.io/shotcall/" + Pairing.START, "_blank", "noopener")
+            return
+        }
+        show(HostPairScreen(this))
+    }
+
+    fun leavePairing() {
+        showTitle()
+        (root.querySelector(".title-phones") as? HTMLElement)?.focus()
+    }
+
+    fun playPhoneDuel(link: PeerLink, host: Boolean): Unit = show(PlayScreen(this, 2, demo = false, phone = PhoneSeat(link, host)))
+
     fun showCoach() {
         val coach = CoachScreen(this)
         show(coach)
@@ -101,8 +126,8 @@ class App(private val root: HTMLElement, val map: GameMap, val scenarios: List<S
         result.focusOutcome()
     }
 
-    fun showDuelResult(scores: List<PlayerScore>, rounds: List<RoundReview>) {
-        val result = DuelResultScreen(this, scores, rounds)
+    fun showDuelResult(scores: List<PlayerScore>, rounds: List<RoundReview>, phone: PhoneSeat? = null) {
+        val result = DuelResultScreen(this, scores, rounds, phone)
         show(result)
         result.focusOutcome()
     }

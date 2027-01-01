@@ -39,6 +39,10 @@ class TitleScreen(private val app: App) : Screen {
                     add("span", text = "Duel, two players")
                     add("kbd", text = "D")
                 }
+                if (PeerLink.supported) button("secondary title-phones", onPress = app::pairPhones) {
+                    add("span", text = "Duel on two phones")
+                    add("kbd", text = "P")
+                }
             }
             add("div", "booth-spectator-setup") {
                 // Storage partitions can separate an embed from the board it opens as a top-level tab.
@@ -119,6 +123,7 @@ class TitleScreen(private val app: App) : Screen {
             app.play(2)
             true
         }
+        "KeyP" -> PeerLink.supported.also { if (it) app.pairPhones() }
         else -> utilityKey(app, event.code, refreshUtility)
     }
 

@@ -22,17 +22,37 @@ import shotcall.model.Scenario
 import shotcall.model.Side
 import shotcall.model.corridorMapText
 import shotcall.model.tacticalMapText
+import shotcall.net.DuelHost
+import shotcall.net.DuelMessage
+import shotcall.net.DuelMirror
 
-/** One run, for one or two players. With [demo] the game plays by itself until somebody touches it. */
-class PlayScreen(private val app: App, private val players: Int, private val demo: Boolean) : Screen {
+/** This phone's place in a duel played on two phones: the host decides, the guest mirrors. */
+class PhoneSeat(val link: PeerLink, val host: Boolean) {
+    /** The player this phone controls: the host is player 1, the guest player 2. */
+    val player: Int get() = if (host) 0 else 1
+}
+
+/**
+ * One run, for one or two players. With [demo] the game plays by itself until somebody touches it.
+ * With [phone] the two players are on two phones joined by a data channel.
+ */
+class PlayScreen(private val app: App, private val players: Int, private val demo: Boolean, private val phone: PhoneSeat? = null) : Screen {
     private val rules = app.rules
     private val random = Random(app.epochNow())
     private val activeClock = OperatorClock()
     private val createdAt = activeClock.activeTime(app.now())
-    private val canPause = !demo && app.publishesStandLive
+    private val canPause = !demo && phone == null && app.publishesStandLive
+    /** Two players side by side on one screen, as opposed to one player per phone. */
+    private val sideBySide = players == 2 && phone == null
+    private var duelHost: DuelHost? = null
+    private val mirror = if (phone?.host == false) DuelMirror(app.rules, app.scenarios) else null
+    private var heardAt = 0L
+    private var rivalGone = false
+    /** Set once the connection belongs to the next screen, which then decides when it closes. */
+    private var linkHandedOn = false
     private val countdownMs = if (demo) 0L else COUNTDOWN_MS
 
-    private val live = if (!demo && app.publishesStandLive) LiveArenaRun() else null
+    private val live = if (!demo && phone == null && app.publishesStandLive) LiveArenaRun() else null
     private var session: Session? = null
     private var boothIdle: BoothIdle? = null
     private var shown: Phase? = null
@@ -62,14 +82,18 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     private lateinit var overlayFigure: HTMLElement
     private lateinit var overlayText: HTMLElement
 
-    override val element: HTMLElement = el("main", "play" + (if (players == 2) " duel" else "") + (if (demo) " demo" else "") + (if (canPause) " operator-enabled" else "")) {
+    override val element: HTMLElement = el("main", "play" + (if (sideBySide) " duel" else "") + (if (phone != null) " phone-duel" else "") + (if (demo) " demo" else "") + (if (canPause) " operator-enabled" else "")) {
         add("header", "hud") {
-            scoreViews += scoreView(if (players == 2) "Player 1" else "Score")
+            scoreViews += scoreView(when {
+                phone != null -> if (phone.host) "You" else "Rival"
+                players == 2 -> "Player 1"
+                else -> "Score"
+            })
             add("div", "hud-clock") {
                 timeText = add("span", "hud-time", clock((rules.sessionMs / 1000).toInt()))
                 add("div", "bar") { timeFill = add("div", "fill") }
             }
-            if (players == 2) scoreViews += scoreView("Player 2")
+            if (players == 2) scoreViews += scoreView(if (phone != null) (if (phone.host) "Rival" else "You") else "Player 2")
             if (players == 1 || !demo) add("div", "hud-side") {
                 if (canPause) {
                     pauseButton = button("ghost operator-pause", onPress = ::toggleOperatorPause) {
@@ -97,7 +121,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             why = add("p", "why") { if (!demo) setAttribute("aria-live", "polite") }
         }
         add("div", "stage") {
-            if (players == 2) panels += panel(0, "Player 1", LEFT_KEYS)
+            if (sideBySide) panels += panel(0, "Player 1", LEFT_KEYS)
             add("div", "map-frame") {
                 canvas = add("canvas", "map") {
                     setAttribute("role", "img")
@@ -128,7 +152,11 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
                     add("li", "legend-rules", app.map.rules.let { "Arm ${it.armSeconds} s · Disarm ${it.disarmSeconds} s · Fuse ${it.fuseSeconds} s" })
                 }
             }
-            panels += if (players == 2) panel(1, "Player 2", RIGHT_KEYS) else panel(0, "Your call", LEFT_KEYS)
+            panels += when {
+                phone != null -> panel(phone.player, "Your call", LEFT_KEYS)
+                players == 2 -> panel(1, "Player 2", RIGHT_KEYS)
+                else -> panel(0, "Your call", LEFT_KEYS)
+            }
         }
         overlay = add("div", "overlay") {
             overlayFigure = add("div", "overlay-figure")
@@ -168,6 +196,54 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     init {
         frameRequest = window.requestAnimationFrame(::frame)
+        phone?.let { seat ->
+            seat.link.onMessage = ::heard
+            seat.link.onClose = { rivalLeft() }
+        }
+    }
+
+    /** A message from the other phone. */
+    private fun heard(text: String) {
+        val message = DuelMessage.decode(text) ?: return
+        if (message == DuelMessage.Quit) return rivalLeft()
+        if (message == DuelMessage.Rematch) {
+            // The other phone already asked for another run from its result screen.
+            if (session?.finished == true && phone != null) {
+                linkHandedOn = true
+                app.playPhoneDuel(phone.link, phone.host)
+            }
+            return
+        }
+        val host = duelHost
+        if (host != null) {
+            if (message is DuelMessage.Press && !activeClock.paused) {
+                host.call(1, message.slot, activeClock.activeTime(app.now()))
+                sync(host.session)
+            }
+            return
+        }
+        val copy = mirror ?: return
+        if (!copy.receive(message)) return
+        heardAt = app.now()
+        val current = copy.session ?: return
+        if (session == null) {
+            session = current
+            overlay.toggle("is-on", false)
+            app.sound.start()
+            app.sound.startMusic()
+        }
+        sync(current)
+    }
+
+    private fun rivalLeft() {
+        if (rivalGone || disposed || session?.finished == true) return
+        rivalGone = true
+        panels.forEach { it.close() }
+        app.sound.stopMusic()
+        overlay.toggle("is-on", true)
+        overlayFigure.textContent = "Rival left"
+        overlayText.textContent = "The other phone closed the duel or lost the connection. No result is kept."
+        exitTimer = window.setTimeout({ app.leaveDuel() }, RIVAL_LEFT_MS)
     }
 
     override fun onKey(event: KeyboardEvent): Boolean {
@@ -201,6 +277,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     override fun dispose() {
         live?.close()
+        phone?.takeIf { !linkHandedOn }?.let {
+            it.link.send(DuelMessage.encode(DuelMessage.Quit))
+            it.link.close()
+        }
         if (!demo) app.sound.stopMusic()
         disposed = true
         frameRequest?.let(window::cancelAnimationFrame)
@@ -210,6 +290,10 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     private fun keyFor(code: String): Pair<Int, Int>? {
+        if (phone != null) {
+            val slot = LEFT_CODES.indexOf(code).takeIf { it >= 0 } ?: NUMPAD_CODES.indexOf(code).takeIf { it >= 0 } ?: return null
+            return phone.player to slot
+        }
         val left = LEFT_CODES.indexOf(code)
         if (left >= 0) return 0 to left
         val numpad = NUMPAD_CODES.indexOf(code)
@@ -224,10 +308,16 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private fun press(player: Int, slot: Int) {
         val current = session ?: return
-        if (activeClock.paused) return
+        if (activeClock.paused || rivalGone) return
+        if (phone != null && !phone.host) {
+            // The host decides whether the call counts; the panel locks when it says so.
+            if (!current.finished) phone.link.send(DuelMessage.encode(DuelMessage.Press(slot)))
+            return
+        }
         val now = activeClock.activeTime(app.now())
         if (leaveAbandonedRun(current, now)) return
-        if (current.call(player, slot, now)) boothIdle?.acceptedCall(now)
+        val accepted = duelHost?.call(player, slot, now) ?: current.call(player, slot, now)
+        if (accepted) boothIdle?.acceptedCall(now)
         sync(current)
     }
 
@@ -241,17 +331,25 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
     }
 
     private fun advanceGame(now: Long) {
+        if (rivalGone) return
         val current = session
         if (current == null) {
             val left = countdownMs - (now - createdAt)
-            if (left <= 0) begin(now) else {
+            if (left <= 0 && mirror != null) waitForHost()
+            else if (left <= 0) begin(now) else {
                 countdown(left)
                 live?.sample(players, "start", 0, ceil(left / 1000.0).toInt(), 0)
             }
         } else if (!current.finished) {
             if (leaveAbandonedRun(current, now)) return
             if (demo) bot(current, now)
-            current.advance(now)
+            if (mirror != null) {
+                // The guest's copy moves only when the host reports; between reports the clock is estimated.
+                sync(current)
+                timers(current, mirror.hostAt + (app.now() - heardAt).coerceIn(0, GUEST_LEAD_MS))
+                return
+            }
+            duelHost?.advance(now) ?: current.advance(now)
             sync(current)
             if (disposed) return
             timers(current, now)
@@ -322,7 +420,9 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         overlay.toggle("is-on", true)
         if (overlayFigure.textContent != seconds.toString()) {
             overlayFigure.textContent = seconds.toString()
-            overlayText.textContent = if (players == 2)
+            overlayText.textContent = if (phone != null)
+                "Same situations on both phones. Tap a call or press 1, 2, or 3. The faster right call scores more."
+            else if (players == 2)
                 "Check the team goal and clock. Left: 1 2 3. Right: 8 9 0."
             else
                 "Check the team goal and clock. Tap one call or press 1, 2, or 3."
@@ -330,11 +430,24 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         }
     }
 
+    private fun waitForHost() {
+        overlay.toggle("is-on", true)
+        if (overlayFigure.textContent != "…") {
+            overlayFigure.textContent = "…"
+            overlayText.textContent = "Waiting for the first phone to start the run."
+        }
+    }
+
     private fun begin(now: Long) {
         overlay.toggle("is-on", false)
-        if (app.boothMode && !demo) boothIdle = BoothIdle(now)
+        if (app.boothMode && !demo && phone == null) boothIdle = BoothIdle(now)
         val ids = List(players) { app.store.generateId() }
-        session = Session(rules, Deck(app.scenarios, random.nextLong()), players, now, ids).also(::sync)
+        val seed = random.nextLong()
+        phone?.let { it.link.send(DuelMessage.encode(DuelMessage.Begin(seed))) }
+        session = Session(rules, Deck(app.scenarios, seed), players, now, ids).also { created ->
+            if (phone != null) duelHost = DuelHost(created) { phone.link.send(DuelMessage.encode(it)) }
+            sync(created)
+        }
         if (!demo) {
             app.sound.start()
             app.sound.startMusic()
@@ -419,7 +532,12 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
         val review = current.review
         exitTimer = window.setTimeout({
-            if (players == 2) app.showDuelResult(scores, review) else app.showResult(scores[0], review)
+            if (players == 2) {
+                if (phone != null) linkHandedOn = true
+                app.showDuelResult(scores, review, phone)
+            } else {
+                app.showResult(scores[0], review)
+            }
         }, FINISH_PAUSE_MS)
     }
 
@@ -502,13 +620,13 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
         val buttons = mutableListOf<HTMLButtonElement>()
         val texts = mutableListOf<HTMLElement>()
         val root = add("aside", "calls player-${player + 1}") {
-            if (players == 2) setAttribute("aria-label", title)
+            if (sideBySide) setAttribute("aria-label", title)
             add("h2", "calls-title", title)
             add("div", "bar decision") { fill = add("div", "fill") }
             keys.forEachIndexed { slot, key ->
                 buttons += button("call", onPress = { press(player, slot) }) {
                     add("kbd", text = key)
-                    if (players == 2) {
+                    if (sideBySide) {
                         setAttribute("aria-keyshortcuts", key)
                         add("span", "duel-row-number", (slot + 1).toString()) {
                             setAttribute("aria-hidden", "true")
@@ -521,7 +639,7 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
             }
             verdict = add("p", "verdict") { if (!demo) setAttribute("aria-live", "polite") }
         }
-        return Panel(player, root, buttons, texts, fill, verdict, seat = title.takeIf { players == 2 }, interactive = !demo)
+        return Panel(player, root, buttons, texts, fill, verdict, seat = title.takeIf { sideBySide }, interactive = !demo)
     }
 
     private class ScoreView(private val score: HTMLElement, private val multiplier: HTMLElement) {
@@ -591,6 +709,8 @@ class PlayScreen(private val app: App, private val players: Int, private val dem
 
     private companion object {
         const val COUNTDOWN_MS = 3_000L
+        const val RIVAL_LEFT_MS = 3_000
+        const val GUEST_LEAD_MS = 300L
         const val FINISH_PAUSE_MS = 1_400
         const val ENDING_SECONDS = 5
         const val HURRY_SECONDS = 10
