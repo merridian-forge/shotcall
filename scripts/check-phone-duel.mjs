@@ -30,7 +30,9 @@ const errors = [];
 const watch = (p, n) => {
   p.on('pageerror', e => errors.push(n + ': ' + e.message));
   p.on('console', m => {
-    if (m.type() === 'error') errors.push(n + ': ' + m.text());
+    // Playwright's own screenshots add <style>body {}</style> to the page, which WebKit's CSP refuses
+    // (the game has no inline style). That one message comes from the check, not from the game.
+    if (m.type() === 'error' && !/^Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline'/.test(m.text())) errors.push(n + ': ' + m.text());
     else if (/^(csp|rtc) /.test(m.text())) console.log(n + ' ' + m.text());
   });
 };
