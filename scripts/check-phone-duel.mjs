@@ -27,6 +27,8 @@ const join = await qr(host);
 console.log('join link', join.length, 'chars');
 await host.screenshot({ path: 'build/phone-duel-pair-host.png' });
 const guest = await phoneB.newPage(); watch(guest, 'guest');
+// The camera may open the code in a tab that already shows the game: only the hash changes.
+await guest.goto(base);
 await guest.goto(join);
 const answer = await qr(guest);
 console.log('answer link', answer.length, 'chars');
